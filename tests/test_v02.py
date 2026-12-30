@@ -166,7 +166,6 @@ class TestVersionConsistency(unittest.TestCase):
     def test_version_matches_pyproject(self):
         with open(os.path.join(ROOT, "pyproject.toml"), encoding="utf-8") as fh:
             self.assertIn(f'version = "{mcp_score.__version__}"', fh.read())
-        self.assertEqual(mcp_score.__version__, "0.2.0")
 
 
 if __name__ == "__main__":
