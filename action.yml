@@ -48,7 +48,8 @@ runs:
         python-version: "3.12"
     - name: Install mcp-score
       shell: bash
-      run: pip install --quiet mcp-score
+      # Install from this action's own checkout so it works before/without PyPI.
+      run: pip install --quiet "${{ github.action_path }}"
     - name: Run MCP Score
       id: check
       shell: bash

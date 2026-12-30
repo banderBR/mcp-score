@@ -1,0 +1,13 @@
+- id: mcp-score
+  name: MCP Score
+  description: Audit your MCP server and fail below a minimum quality/security score.
+  entry: mcp-score check
+  language: python
+  pass_filenames: false
+  always_run: true
+  # Configure in .pre-commit-config.yaml, e.g.:
+  #   - repo: https://github.com/banderBR/mcp-score
+  #     rev: v0.3.0
+  #     hooks:
+  #       - id: mcp-score
+  #         args: [--command, "python -m my_server", --min-score, "80"]

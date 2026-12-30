@@ -1,6 +1,24 @@
 # Changelog
 
-## 0.2.0 — Unreleased
+## 0.3.0 — Unreleased
+
+- `server.json` manifest for the official MCP Registry
+  (`io.github.banderBR/mcp-score`, PyPI package, `serve` argument), plus the
+  `mcp-name` ownership marker in the README. Registration follows the PyPI
+  release.
+- GitHub Action now installs MCP Score from its own checkout instead of
+  PyPI, so `banderBR/mcp-score@v1` works before/without the PyPI release.
+  Copy-ready workflow in `examples/github-action-workflow.yml`.
+- New checker rules: copy-pasted tool descriptions, bloated descriptions
+  (context cost), array parameters without an `items` schema, and duplicate
+  enum values.
+- README rewritten around a one-command quickstart that works today
+  (install from GitHub), with a comparison table and FAQ. No unverified
+  claims.
+- Project hygiene: `CONTRIBUTING.md`, `SECURITY.md`, issue/PR templates,
+  and a pre-commit hook definition.
+
+## 0.2.0 — 2026-12-30
 
 - `mcp-score serve`: MCP Score is now itself an MCP server over stdio, exposing
   `score_server` (audit by command/URL) and `score_tools` (audit a raw tool
