@@ -56,6 +56,16 @@ mcp-score history scores.json
 
 # Generate a badge for your README
 mcp-score badge --command "python -m my_server" --output mcp-score-badge.svg
+
+# Scaffold config + CI workflow in your server repo (prints badge snippet)
+mcp-score init --command "python -m my_server" --min-score 80
+
+# CI-native reports: GitHub code scanning (SARIF) and test reporters (JUnit)
+mcp-score check --command "python -m my_server" --sarif mcp-score.sarif
+mcp-score check --command "python -m my_server" --junit mcp-score-junit.xml
+
+# Re-score on every save while you fix findings
+mcp-score check --command "python -m my_server" --watch --fix
 ```
 
 Install today from GitHub (above). Once the PyPI release lands,
@@ -189,7 +199,7 @@ jobs:
 
 Inputs: `command` or `url`, `min-score`, `badge-path`,
 `badge-endpoint-path`, `comment`, `baseline-path` + `max-drop`
-(regression diff gate), `history-path`.
+(regression diff gate), `history-path`, `sarif-path`, `junit-path`.
 Outputs: `score`, `grade`. The Markdown report (and diff, with a baseline)
 is also written to the job summary. The Action installs MCP Score from its
 own checkout, so it works whether or not the PyPI release has landed.
@@ -228,7 +238,7 @@ Either badge can also be built from a saved report without re-auditing:
 
 ## Scored servers
 
-We audited 39 popular MCP servers live on 2026-12-30 (37 scored; 2 could
+We audited 60 popular MCP servers live on 2026-12-30 (56 scored; 4 could
 not be audited and are listed with their real errors) — reproduce it
 yourself with the entries file in [`examples/`](examples/):
 
@@ -237,29 +247,35 @@ yourself with the entries file in [`examples/`](examples/):
 | sequential-thinking (official) | 91/100 | A |
 | antv-chart | 90/100 | A |
 | memory (official) | 89/100 | B |
+| motherduck | 89/100 | B |
 | time (official) | 89/100 | B |
 | fetch (official) | 87/100 | B |
 | wikipedia | 87/100 | B |
 | dbhub (Bytebase) | 86/100 | B |
+| perplexity | 85/100 | B |
 | exa | 84/100 | B |
 | figma-context (Framelink) | 84/100 | B |
-| filesystem (official) | 81/100 | B |
-| youtube-transcript | 81/100 | B |
-| tavily | 81/100 | B |
+| postgres (Crystal DBA) | 84/100 | B |
 
-The full table has all 37 — including Playwright (Microsoft) at 69/D,
-Chrome DevTools (Google) at 65/D, Firecrawl at 65/D with a ~14k-token
-tool list, Desktop Commander at 58/D, Notion's legacy local server at
-53/F, Redis (official) at 47/F, the archived GitHub server at 46/F, and
-MySQL at 44/F (it listed 0 tools without a reachable database). Brave
-Search needs an API key and Chroma crashed on startup in our audit
-environment; both are shown as failures, never given invented scores.
-Servers that need a credential just to start were audited with
-placeholder credentials and are disclosed as such — tools are listed,
-never invoked.
+Only 2 of 56 scored servers reach the A band; the median is 72.5. The
+full table has all 56 — including Playwright (Microsoft) at 67/D,
+Firebase (Google) at 64/D, Chrome DevTools (Google) at 65/D, Firecrawl
+at 65/D with a ~14k-token tool list, Atlassian at 61/D (63 tools,
+~10k tokens), Shopify Dev at 60/D, Desktop Commander at 58/D, Azure
+(Microsoft) at 57/D with 74 tools costing ~15.5k tokens of context,
+Notion's legacy local server at 53/F, Redis (official) at 47/F,
+Playwright (ExecuteAutomation) at 47/F, the archived GitHub server at
+46/F, and MySQL at 44/F (it listed 0 tools without a reachable
+database). Brave Search (archived) needs an API key, Chroma and the
+archived Sentry server crash on startup in our audit environment, and
+Neon rejects placeholder credentials — all four are shown as failures,
+never given invented scores. Servers that need a credential just to
+start were audited with placeholder credentials and are disclosed as
+such — tools are listed, never invoked.
 
 Full table with category breakdowns, context costs, and notes:
-[`examples/LEADERBOARD.md`](examples/LEADERBOARD.md). Want your server
+[`examples/LEADERBOARD.md`](examples/LEADERBOARD.md), or the standalone
+HTML page [`examples/leaderboard.html`](examples/leaderboard.html). Want your server
 scored and listed? Open an issue with its install command.
 
 ## Configuration
@@ -286,7 +302,8 @@ Score a list of servers and render a ranked Markdown table:
 #   [{"name": "...", "command": "...", "homepage": "...",
 #     "env": {"TOKEN": "placeholder"}, "note": "disclosed in the table"},
 #    {"name": "...", "url": "..."}]
-mcp-score leaderboard --entries examples/leaderboard-entries.json --output LEADERBOARD.md
+mcp-score leaderboard --entries examples/leaderboard-entries.json \
+  --output LEADERBOARD.md --html leaderboard.html   # + shareable HTML page
 
 # Or rank saved reports without re-auditing
 mcp-score leaderboard --reports-dir examples --output examples/LEADERBOARD.md
@@ -296,7 +313,7 @@ Servers that fail to answer are listed with their error — never dropped,
 never given an invented score. Entry `env` values are passed to the
 server process (placeholder credentials for servers that need one just to
 start), and `note` is rendered under the table so the audit conditions
-stay disclosed. Our own 39-server table is in
+stay disclosed. Our own 60-server table is in
 [`examples/LEADERBOARD.md`](examples/LEADERBOARD.md).
 
 ## Library use

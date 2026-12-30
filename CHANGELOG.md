@@ -1,6 +1,40 @@
 # Changelog
 
-## 0.6.0 — Unreleased
+## 0.7.0 — Unreleased
+
+- `mcp-score init`: scaffold `mcp-score.toml` + `.github/workflows/mcp-score.yml`
+  in a server repo and print the README badge snippet. Existing files are
+  never overwritten without `--force`.
+- CI-native reports: `check --sarif PATH` (SARIF 2.1.0 for GitHub code
+  scanning, one rule per finding code) and `check --junit PATH` (JUnit XML
+  for test reporters; error findings fail, warnings are skipped, plus a
+  score-gate test case). Both combine with `--json` without polluting
+  stdout. The GitHub Action gains `sarif-path` / `junit-path` inputs.
+- `check --watch`: re-score whenever watched files change (mtime polling,
+  `--watch-path` repeatable, `--watch-interval`), for the fix-and-recheck
+  loop. Ctrl-C stops.
+- New checker rules: default/example values that do not match the declared
+  type, defaults outside their enum, parameters both `required` and
+  carrying a default, enum values differing only by case, parameter names
+  with spaces/unusual characters (all −0.5, schema), tool names mixing
+  snake_case/camelCase/kebab-case (−1, spec), and an info finding for
+  tools without a human-readable `title`. MCP Score still scores itself
+  100/100 (A).
+- Leaderboard HTML: `leaderboard --html PATH` writes a standalone,
+  shareable leaderboard page (inline CSS, dark-mode aware, no scripts);
+  `examples/leaderboard.html` is generated from the live table.
+- Leaderboard expanded from 39 to 60 servers audited live on 2026-12-30
+  (56 scored, median 72.5, still only 2 in the A band): MotherDuck 89/B,
+  Perplexity 85/B, Postgres (Crystal DBA) and XcodeBuildMCP 84/B,
+  Elasticsearch 82/B, Qdrant 80/B; Azure (Microsoft) 57/D with 74 tools
+  costing ~15.5k context tokens, Atlassian 61/D (63 tools), Firebase
+  64/D, Shopify Dev 60/D, Playwright (ExecuteAutomation) 47/F. Neon
+  (placeholder credential rejected) and the archived Sentry server
+  (startup crash) join Brave Search and Chroma as disclosed failures.
+  A few earlier scores moved under the new rules (Playwright 69 → 67,
+  Supabase 73 → 71, YouTube Transcript 81 → 80).
+
+## 0.6.0 — 2026-12-30
 
 - `mcp-score diff`: compare two scores — two saved `check --json` reports,
   or a committed baseline vs a live audit — with per-category deltas,

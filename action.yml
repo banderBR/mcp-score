@@ -42,6 +42,14 @@ inputs:
     description: "If set, append this score to a history JSON file at this path"
     required: false
     default: ""
+  sarif-path:
+    description: "If set, write a SARIF report to this path (GitHub code scanning)"
+    required: false
+    default: ""
+  junit-path:
+    description: "If set, write a JUnit XML report to this path (CI test reporters)"
+    required: false
+    default: ""
   github-token:
     description: "Token used for the PR comment"
     required: false
@@ -78,6 +86,8 @@ runs:
         INPUT_MAX_DROP: ${{ inputs.max-drop }}
         INPUT_BADGE_ENDPOINT_PATH: ${{ inputs.badge-endpoint-path }}
         INPUT_HISTORY_PATH: ${{ inputs.history-path }}
+        INPUT_SARIF_PATH: ${{ inputs.sarif-path }}
+        INPUT_JUNIT_PATH: ${{ inputs.junit-path }}
       run: |
         set -euo pipefail
         args=()
@@ -97,6 +107,12 @@ runs:
           mcp-score diff "$INPUT_BASELINE_PATH" mcp-score-report.json --markdown > mcp-score-diff.md
           cat mcp-score-diff.md >> "$GITHUB_STEP_SUMMARY"
           cat mcp-score-diff.md >> mcp-score-report.md
+        fi
+        if [ -n "$INPUT_SARIF_PATH" ]; then
+          mcp-score check "${args[@]}" --sarif "$INPUT_SARIF_PATH" > /dev/null
+        fi
+        if [ -n "$INPUT_JUNIT_PATH" ]; then
+          mcp-score check "${args[@]}" --junit "$INPUT_JUNIT_PATH" --min-score "$INPUT_MIN_SCORE" > /dev/null || true
         fi
         if [ -n "$INPUT_BADGE_PATH" ]; then
           mcp-score badge --from-report mcp-score-report.json --output "$INPUT_BADGE_PATH"
