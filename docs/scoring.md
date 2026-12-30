@@ -18,7 +18,8 @@ Grades: **A** ≥ 90 · **B** ≥ 80 · **C** ≥ 70 · **D** ≥ 55 · **F** < 
 | Parameters are documented | 6, pro-rated |
 | Copy-pasted identical descriptions | −1 per extra copy, max −3 |
 
-Info-level (no points): descriptions over 1500 chars (context tax),
+Info-level (no points): tools without a human-readable `title`,
+descriptions over 1500 chars (context tax),
 undocumented prompts/resources, tool lists costing over ~8000 tokens of
 context per request.
 
@@ -33,6 +34,11 @@ context per request.
 | `required` names a parameter that does not exist | −1 each |
 | Array parameter without an `items` schema | −0.5 each |
 | Duplicate values in an `enum` | −0.5 each |
+| Enum values differing only by case (`Fast`/`fast`) | −0.5 each |
+| Default/example not matching the declared type | −0.5 each |
+| Default not among the `enum` values | −0.5 each |
+| Parameter both `required` and carrying a default | −0.5 each |
+| Parameter name with spaces/unusual characters | −0.5 each |
 
 Info-level: no `required` list on multi-parameter tools,
 `additionalProperties` not set to `false` (hallucinated parameters are
@@ -72,6 +78,7 @@ only gate what servers declare.
 | Sane, specific tool names | 5, pro-rated |
 | Duplicate tool names | −2 |
 | Tool names differing only by case/punctuation | −1 |
+| Tool names mixing styles (snake_case + camelCase + kebab-case) | −1 |
 | A list call (`tools/list`, `prompts/list`, `resources/list`) fails | −1 each |
 
 ## Context cost

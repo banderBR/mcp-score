@@ -77,3 +77,46 @@ baseline is given) is written to the job summary. The Action installs
 MCP Score from its own checkout, so it works with or without PyPI.
 
 A full copy-ready workflow: [`examples/github-action-workflow.yml`](../examples/github-action-workflow.yml).
+
+## 5. Code scanning + test reporters (SARIF / JUnit)
+
+Emit the findings where your CI already looks:
+
+```bash
+# GitHub code scanning: findings appear in the Security tab, tracked by rule
+mcp-score check --command "python -m my_server" --sarif mcp-score.sarif
+# upload with github/codeql-action/upload-sarif in your workflow
+
+# JUnit XML for Jenkins/GitLab/Azure test reporters:
+# error findings fail, warnings are skipped, plus a score-gate test case
+mcp-score check --command "python -m my_server" --junit mcp-score-junit.xml --min-score 80
+```
+
+Both combine with `--json` (stdout stays pure JSON; file notices go to
+stderr). SARIF results point at a synthetic `<server>.mcp.json` artifact
+with the tool name in `logicalLocations`, since findings describe a
+running server's declarations rather than a source file.
+
+## 6. Scaffold it all (`mcp-score init`)
+
+```bash
+cd your-server-repo
+mcp-score init --command "node dist/index.js" --min-score 80
+# created mcp-score.toml
+# created .github/workflows/mcp-score.yml
+# + prints the README badge snippet
+```
+
+Existing files are never overwritten without `--force`.
+
+## Local loop (`--watch`)
+
+While fixing findings, re-score on every save:
+
+```bash
+mcp-score check --command "python -m my_server" --watch
+mcp-score check --command "node dist/index.js" --watch --watch-path src --fix
+```
+
+Watch polls file mtimes (default: current directory, skipping
+`.git`/`node_modules`/venvs) and re-audits after each change; Ctrl-C stops.
