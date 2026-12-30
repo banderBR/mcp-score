@@ -12,6 +12,7 @@ from . import __version__
 from .badge import badge_svg
 from .checker import Report, check_server
 from .client import MCPClientError, fetch_server_info
+from .html_report import render_html
 from .leaderboard import load_entries, render_leaderboard, rows_from_reports, score_entries
 from .server import serve as serve_mcp
 
@@ -99,6 +100,8 @@ def main(argv: list[str] | None = None) -> int:
     _add_target_args(check)
     check.add_argument("--json", action="store_true", help="output JSON instead of text")
     check.add_argument("--markdown", action="store_true", help="output Markdown (for PR comments)")
+    check.add_argument("--html", metavar="PATH",
+                       help="write a standalone HTML report to PATH (shareable, no external assets)")
     check.add_argument("--verbose", action="store_true", help="show info-level findings too")
     check.add_argument("--min-score", type=int, default=None,
                        help="exit with code 2 if the score is below this threshold (CI gate)")
@@ -160,7 +163,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{report.server_name}: {report.score}/100 (grade {report.grade}) → {args.output}")
         return 0
 
-    if args.json:
+    if args.html:
+        page = render_html(report, generated=datetime.date.today().isoformat())
+        with open(args.html, "w", encoding="utf-8") as fh:
+            fh.write(page)
+        print(f"{report.server_name}: {report.score}/100 (grade {report.grade}) → {args.html}")
+    elif args.json:
         print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False))
     elif args.markdown:
         print(render_markdown(report))
