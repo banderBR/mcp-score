@@ -43,6 +43,9 @@ mcp-score check --command "python -m my_server" --min-score 80   # exit 2 below 
 # Shareable standalone HTML report (no external assets)
 mcp-score check --command "python -m my_server" --html report.html
 
+# Ranked fixes: what to change first to raise the score
+mcp-score check --command "python -m my_server" --fix
+
 # Generate a badge for your README
 mcp-score badge --command "python -m my_server" --output mcp-score-badge.svg
 ```
@@ -195,7 +198,7 @@ before they install it.
 
 ## Scored servers
 
-We audited the official MCP servers live on 2026-12-30 — reproduce it
+We audited 14 popular MCP servers live on 2026-12-30 — reproduce it
 yourself with the entries file in [`examples/`](examples/):
 
 | Server | Score | Grade |
@@ -206,11 +209,35 @@ yourself with the entries file in [`examples/`](examples/):
 | fetch (official) | 87/100 | B |
 | filesystem (official) | 81/100 | B |
 | everything (official) | 74/100 | C |
+| context7 (Upstash) | 73/100 | C |
 | git (official) | 73/100 | C |
+| puppeteer (official) | 73/100 | C |
+| playwright (Microsoft) | 69/100 | D |
+| chrome-devtools (Google) | 66/100 | D |
+| postgres (official) | 66/100 | D |
+| github (official) | 46/100 | F |
+
+Brave Search could not be audited without an API key and is listed as
+such in the full table — failures are shown, never given invented scores.
 
 Full table with category breakdowns and context costs:
 [`examples/LEADERBOARD.md`](examples/LEADERBOARD.md). Want your server
 scored and listed? Open an issue with its install command.
+
+## Configuration
+
+Drop a `mcp-score.toml` next to your server (auto-discovered, or pass
+`--config PATH`):
+
+```toml
+min-score = 80
+ignore = ["doc.undocumented-parameter", "schema.additional-properties"]
+```
+
+`min-score` is the CI gate when `--min-score` is not passed. `ignore`
+suppresses findings by rule code (every finding carries one, in text,
+JSON, and `--fix` output) and adds their points back — for rules you have
+consciously accepted.
 
 ## Leaderboard
 
@@ -249,9 +276,11 @@ Streamable HTTP (JSON and SSE replies).
 **Is a high score a safety guarantee?** No — see "How it compares" above.
 It grades declarations, not runtime behavior.
 
-**My score looks unfair. What now?** Open an issue with the report and your
-reasoning; scoring calibration feedback is explicitly welcome. Or fix what
-it flags and re-run — that is the point of the tool.
+**My score looks unfair. What now?** Run with `--fix` to see the ranked
+fixes and what each is worth. If a rule genuinely does not apply to your
+server, ignore its code in `mcp-score.toml`. Still unfair? Open an issue
+with the report and your reasoning; scoring calibration feedback is
+explicitly welcome.
 
 **Why zero dependencies?** So it runs anywhere Python 3.10+ runs, installs
 in seconds, and adds no supply-chain surface to your CI.

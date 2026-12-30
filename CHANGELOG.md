@@ -1,6 +1,21 @@
 # Changelog
 
-## 0.4.0 — Unreleased
+## 0.5.0 — Unreleased
+
+- `mcp-score check --fix`: ranked list of fixes, most points first, so
+  server authors know exactly what to change to raise their score.
+  Findings now carry a stable rule `code`, approximate `points` cost, and
+  an actionable `fix`; JSON output includes grouped `suggestions`, and
+  Markdown/HTML reports get a "How to raise the score" section.
+- Config file `mcp-score.toml` (auto-discovered, or `--config PATH`):
+  `min-score` CI gate and `ignore = ["rule.code", ...]` to suppress
+  findings you have consciously accepted, with their points added back.
+- Leaderboard expanded to 14 servers audited live on 2026-12-30: added
+  Context7 (73/C), Playwright (69/D), Chrome DevTools (66/D), Puppeteer
+  (73/C), Postgres (66/D), and GitHub (46/F). Brave Search is listed as
+  not auditable without an API key — failures are shown, never invented.
+
+## 0.4.0 — 2026-12-30
 
 - `mcp-score check --html report.html`: standalone HTML report page —
   inline CSS, no scripts, no external assets, all server-supplied text
