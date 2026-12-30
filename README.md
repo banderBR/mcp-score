@@ -4,6 +4,7 @@
 ![MCP Score](examples/mcp-score-badge.svg)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+[![banderBR/mcp-scoreMCPserver](https://glama.ai/mcp/servers/banderBR/mcp-score/badge)](https://glama.ai/mcp/servers/banderBR/mcp-score)
 
 **Audit any MCP server in one command. Get a quality and security score out of 100.**
 
