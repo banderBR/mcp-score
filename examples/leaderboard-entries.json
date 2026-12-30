@@ -1,9 +1,72 @@
 [
- {"name":"filesystem (official)","command":"npx -y @modelcontextprotocol/server-filesystem /tmp","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem"},
- {"name":"memory (official)","command":"npx -y @modelcontextprotocol/server-memory","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/memory"},
- {"name":"sequential-thinking (official)","command":"npx -y @modelcontextprotocol/server-sequential-thinking","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking"},
- {"name":"everything (official)","command":"npx -y @modelcontextprotocol/server-everything","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/everything"},
- {"name":"git (official)","command":"uvx mcp-server-git","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/git"},
- {"name":"fetch (official)","command":"uvx mcp-server-fetch","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/fetch"},
- {"name":"time (official)","command":"uvx mcp-server-time","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/time"}
+ {
+  "name": "filesystem (official)",
+  "command": "npx -y @modelcontextprotocol/server-filesystem /tmp",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem"
+ },
+ {
+  "name": "memory (official)",
+  "command": "npx -y @modelcontextprotocol/server-memory",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/memory"
+ },
+ {
+  "name": "sequential-thinking (official)",
+  "command": "npx -y @modelcontextprotocol/server-sequential-thinking",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking"
+ },
+ {
+  "name": "everything (official)",
+  "command": "npx -y @modelcontextprotocol/server-everything",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/everything"
+ },
+ {
+  "name": "git (official)",
+  "command": "uvx mcp-server-git",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/git"
+ },
+ {
+  "name": "fetch (official)",
+  "command": "uvx mcp-server-fetch",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/fetch"
+ },
+ {
+  "name": "time (official)",
+  "command": "uvx mcp-server-time",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/time"
+ },
+ {
+  "name": "context7 (Upstash)",
+  "command": "npx -y @upstash/context7-mcp",
+  "homepage": "https://github.com/upstash/context7"
+ },
+ {
+  "name": "playwright (Microsoft)",
+  "command": "npx -y @playwright/mcp@latest",
+  "homepage": "https://github.com/microsoft/playwright-mcp"
+ },
+ {
+  "name": "chrome-devtools (Google)",
+  "command": "npx -y chrome-devtools-mcp@latest",
+  "homepage": "https://github.com/ChromeDevTools/chrome-devtools-mcp"
+ },
+ {
+  "name": "puppeteer (official)",
+  "command": "npx -y @modelcontextprotocol/server-puppeteer",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/puppeteer"
+ },
+ {
+  "name": "github (official)",
+  "command": "npx -y @modelcontextprotocol/server-github",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/github"
+ },
+ {
+  "name": "postgres (official)",
+  "command": "npx -y @modelcontextprotocol/server-postgres postgresql://localhost:5432/db",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/postgres"
+ },
+ {
+  "name": "brave-search (official)",
+  "command": "npx -y @modelcontextprotocol/server-brave-search",
+  "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/brave-search"
+ }
 ]
