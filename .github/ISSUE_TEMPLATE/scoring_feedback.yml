@@ -1,0 +1,19 @@
+name: Scoring feedback / new check
+description: A score looks unfair, or a check is missing
+labels: [scoring]
+body:
+  - type: textarea
+    id: case
+    attributes:
+      label: The case
+      description: >
+        The server or tool list, the score it got (paste `mcp-score check
+        --json` output if you can), and why you think it is wrong — or the
+        problem a new check should catch, with a real example.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen instead?
+      description: The score/finding you would expect, and the rule that produces it.

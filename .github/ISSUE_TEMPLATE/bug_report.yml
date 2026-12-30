@@ -1,0 +1,21 @@
+name: Bug report
+description: Something in MCP Score is broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The command you ran, what happened, and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: server
+    attributes:
+      label: Server audited
+      description: Name/link of the MCP server, or a minimal tool list that reproduces it. Do not paste real credentials.
+  - type: input
+    id: version
+    attributes:
+      label: MCP Score version
+      description: Output of `mcp-score --version`, plus your Python version.
