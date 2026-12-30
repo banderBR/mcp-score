@@ -29,6 +29,7 @@ class Row:
     categories: dict = field(default_factory=dict)  # name -> (earned, possible)
     homepage: str = ""
     error: str = ""
+    note: str = ""
 
 
 def load_entries(path: str) -> list[dict]:
@@ -46,6 +47,8 @@ def load_entries(path: str) -> list[dict]:
         if bool(entry.get("command")) == bool(entry.get("url")):
             raise ValueError(
                 f"entry '{entry['name']}' must have exactly one of 'command' or 'url'")
+        if "env" in entry and not isinstance(entry["env"], dict):
+            raise ValueError(f"entry '{entry['name']}' env must be an object")
         entries.append(entry)
     return entries
 
@@ -54,12 +57,14 @@ def score_entries(entries: list[dict], timeout: float = 30.0, fetch=fetch_server
     """Audit every entry; failures become rows with an error, not exceptions."""
     rows = []
     for entry in entries:
-        row = Row(name=str(entry["name"]), homepage=str(entry.get("homepage", "") or ""))
+        row = Row(name=str(entry["name"]), homepage=str(entry.get("homepage", "") or ""),
+                  note=str(entry.get("note", "") or ""))
         try:
             info = fetch(
                 command=shlex.split(entry["command"]) if entry.get("command") else None,
                 url=entry.get("url"),
                 timeout=timeout,
+                env={str(k): str(v) for k, v in (entry.get("env") or {}).items()} or None,
             )
             report = check_server(info)
         except MCPClientError as exc:
@@ -133,6 +138,11 @@ def render_leaderboard(rows: list[Row], title: str = "MCP Score leaderboard",
             f"| {_cell(row, 'Documentation')} | {_cell(row, 'Schema quality')} "
             f"| {_cell(row, 'Security')} | {_cell(row, 'Spec compliance')} "
             f"| {row.tools} | ~{row.token_estimate} tokens |")
+    notes = [r for r in rows if r.note]
+    if notes:
+        lines += ["", "## Notes", ""]
+        for row in notes:
+            lines.append(f"- **{row.name}** — {row.note}")
     if failed:
         lines += ["", "## Could not be audited", ""]
         for row in failed:

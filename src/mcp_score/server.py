@@ -6,6 +6,7 @@ another server, or audit a raw tool list inline, without leaving the chat.
 Tools:
   - ``score_server``: audit a server by stdio command line or HTTP endpoint.
   - ``score_tools``: audit a tool list supplied directly as JSON.
+  - ``compare_scores``: score two tool lists (before/after) and return deltas.
 
 Zero dependencies, standard library only. Note that ``score_server`` starts
 the command it is given, exactly like the CLI does; only point it at servers
@@ -21,13 +22,15 @@ from typing import TextIO
 
 from . import __version__
 from .checker import KNOWN_PROTOCOL_VERSIONS, check_server
+from .compare import compare_reports
 from .client import PROTOCOL_VERSION, MCPClientError, ServerInfo, fetch_server_info
 
 SERVER_INFO = {"name": "mcp-score", "version": __version__}
 INSTRUCTIONS = (
     "Use score_server to audit an MCP server by its stdio command line or HTTP "
     "endpoint, or score_tools to audit a tool list you already have as JSON. "
-    "Both return a score out of 100 across documentation, schema quality, "
+    "Use compare_scores to see how a tool-list change moved the score. "
+    "All return a score out of 100 across documentation, schema quality, "
     "security, and spec compliance, with findings you can act on. Auditing "
     "never invokes the audited server's tools."
 )
@@ -123,6 +126,57 @@ TOOLS = [
         "annotations": {"readOnlyHint": True, "destructiveHint": False,
                         "idempotentHint": True, "openWorldHint": False},
     },
+    {
+        "name": "compare_scores",
+        "title": "Compare two tool lists",
+        "description": (
+            "Score two MCP tool lists (before and after a change) and return the "
+            "score delta overall and per category, plus findings added and "
+            "resolved. Nothing is started and no network is used; this grades "
+            "the definitions exactly as given, so it fits pre-commit checks."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "before_tools": {
+                    "type": "array",
+                    "description": "Tool definitions before the change, as returned by tools/list.",
+                    "items": {"type": "object"},
+                    "maxItems": 500,
+                },
+                "after_tools": {
+                    "type": "array",
+                    "description": "Tool definitions after the change, as returned by tools/list.",
+                    "items": {"type": "object"},
+                    "maxItems": 500,
+                },
+                "server_name": {
+                    "type": "string",
+                    "description": "Name to label both reports with.",
+                    "maxLength": 200,
+                    "default": "(inline tool list)",
+                },
+                "instructions": {
+                    "type": "string",
+                    "description": "Server instructions text, applied to both sides.",
+                    "maxLength": 20000,
+                    "default": "",
+                },
+            },
+            "required": ["before_tools", "after_tools"],
+            "additionalProperties": False,
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "scoreDelta": {"type": "integer",
+                               "description": "After minus before, -100 to 100."},
+            },
+            "required": ["scoreDelta"],
+        },
+        "annotations": {"readOnlyHint": True, "destructiveHint": False,
+                        "idempotentHint": True, "openWorldHint": False},
+    },
 ]
 
 
@@ -179,6 +233,30 @@ def _call_score_tools(args: dict) -> dict:
     return _tool_result(check_server(info).to_dict())
 
 
+def _inline_report(tools: list, args: dict) -> dict:
+    info = ServerInfo(
+        transport="inline",
+        server_name=str(args.get("server_name") or "(inline tool list)"),
+        protocol_version=PROTOCOL_VERSION,
+        capabilities={"tools": {}},
+        instructions=str(args.get("instructions") or ""),
+        tools=tools,
+    )
+    return check_server(info).to_dict()
+
+
+def _call_compare_scores(args: dict) -> dict:
+    for key in ("before_tools", "after_tools"):
+        tools = args.get(key)
+        if not isinstance(tools, list) or not all(isinstance(t, dict) for t in tools):
+            return _tool_result(
+                {"error": f"'{key}' must be an array of tool definition objects"},
+                is_error=True)
+    before = _inline_report(args["before_tools"], args)
+    after = _inline_report(args["after_tools"], args)
+    return _tool_result(compare_reports(before, after))
+
+
 def handle_message(msg: dict) -> dict | None:
     """Handle one JSON-RPC message; return the reply, or None for notifications."""
     method = msg.get("method")
@@ -210,6 +288,8 @@ def handle_message(msg: dict) -> dict | None:
             return _result(req_id, _call_score_server(args))
         if name == "score_tools":
             return _result(req_id, _call_score_tools(args))
+        if name == "compare_scores":
+            return _result(req_id, _call_compare_scores(args))
         return _error(req_id, -32602, f"unknown tool: {name}")
     return _error(req_id, -32601, f"method not found: {method}")
 

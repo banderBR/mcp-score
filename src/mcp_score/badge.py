@@ -1,8 +1,14 @@
-"""Generate a shields-style SVG badge for a score, fully offline."""
+"""Generate a shields-style SVG badge for a score, fully offline.
+
+Also emits the shields.io *endpoint* JSON schema, so a badge hosted via
+``https://img.shields.io/endpoint?url=<your-json-url>`` always shows the
+latest audited score without committing a new SVG each release.
+"""
 
 from __future__ import annotations
 
 import html
+import json
 
 
 def _color(score: int) -> str:
@@ -46,3 +52,34 @@ def badge_svg(score: int, grade: str, label: str = "MCP Score") -> str:
   </g>
 </svg>
 """
+
+
+def _shields_color(score: int) -> str:
+    """Named shields.io colors, matching the SVG thresholds above."""
+    if score >= 90:
+        return "brightgreen"
+    if score >= 80:
+        return "green"
+    if score >= 70:
+        return "yellow"
+    if score >= 55:
+        return "orange"
+    return "red"
+
+
+def badge_endpoint(score: int, grade: str, label: str = "MCP Score") -> dict:
+    """shields.io endpoint payload: {schemaVersion, label, message, color}.
+
+    Serve or commit this JSON and reference it as
+    ``https://img.shields.io/endpoint?url=<url-encoded-json-url>``.
+    """
+    return {
+        "schemaVersion": 1,
+        "label": label,
+        "message": f"{score}/100 ({grade})",
+        "color": _shields_color(score),
+    }
+
+
+def badge_endpoint_json(score: int, grade: str, label: str = "MCP Score") -> str:
+    return json.dumps(badge_endpoint(score, grade, label=label), indent=2) + "\n"

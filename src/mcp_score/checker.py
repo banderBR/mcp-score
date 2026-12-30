@@ -86,6 +86,7 @@ class Report:
     categories: list[CategoryScore] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
     token_estimate: int = 0
+    annotation_stats: dict = field(default_factory=dict)
 
     @property
     def score(self) -> int:
@@ -122,6 +123,7 @@ class Report:
             "score": self.score,
             "grade": self.grade,
             "tokenEstimate": self.token_estimate,
+            "annotations": self.annotation_stats,
             "categories": [
                 {"name": c.name, "earned": round(c.earned, 1), "possible": c.possible}
                 for c in self.categories
@@ -407,17 +409,66 @@ def check_server(info: ServerInfo) -> Report:
                                         code="security.injection", points=5,
                                         fix="Remove instruction-steering language from descriptions; describe the tool, don't command the model."))
                 break
-        # Unbounded string parameters feeding dangerous tools
+        # Misleading "safe" annotations beyond readOnlyHint: a tool that
+        # claims closed-world / non-destructive while its own text describes
+        # network access or deletion misleads client gating just as much.
+        if annotations.get("openWorldHint") is False and \
+                re.search(r"\b(fetch|http|https|download|upload|curl|webhook|url)\b", text, re.I):
+            security -= 2
+            findings.append(Finding("warning", "security",
+                                    "Marked openWorldHint=false but text suggests network access; misleading annotation.", name,
+                                    code="security.misleading-openworld", points=2,
+                                    fix="Set openWorldHint=true on tools that reach the network, or remove the hint."))
+        if annotations.get("destructiveHint") is False and \
+                re.search(r"\b(delete|unlink|rmdir|wipe|destroy|drop|truncate)\b", text, re.I):
+            security -= 2
+            findings.append(Finding("warning", "security",
+                                    "Marked destructiveHint=false but text suggests deletion/destruction; misleading annotation.", name,
+                                    code="security.misleading-destructive", points=2,
+                                    fix="Set destructiveHint=true on tools that delete or destroy data, or remove the hint."))
+        # Unbounded string parameters feeding dangerous tools. The parameter
+        # name is split into words (snake_case and camelCase) so 'monkey'
+        # does not match 'key' and 'curl_options' still matches.
         schema = tool.get("inputSchema") or {}
         for prop_name, prop in (schema.get("properties") or {}).items():
-            if isinstance(prop, dict) and prop.get("type") == "string" and \
-                    re.search(r"(path|file|command|cmd|query|sql|url)", prop_name, re.I) and \
-                    not any(k in prop for k in ("pattern", "enum", "format", "maxLength")):
+            if not isinstance(prop, dict) or prop.get("type") != "string":
+                continue
+            words = {w.lower() for w in re.findall(
+                r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|[0-9]+", prop_name)}
+            constrained = any(k in prop for k in ("pattern", "enum", "format", "maxLength"))
+            if words & {"password", "passwd", "secret", "credential",
+                        "credentials", "apikey"} or \
+                    ({"api", "key"} <= words) or \
+                    ("token" in words and words <= {"token", "auth", "access",
+                                                    "bearer", "api", "session"}):
+                if prop.get("format") != "password":
+                    security -= 0.5
+                    findings.append(Finding("info", "security",
+                                            f"Parameter '{prop_name}' looks like a credential but is a plain string; mark it format: password so clients mask it, and never log it.", name,
+                                            code="security.credential-parameter", points=0.5,
+                                            fix="Mark credential parameters format: password so clients mask them; never log their values."))
+                continue
+            if constrained:
+                continue
+            if words & {"command", "cmd", "shell", "script", "sql", "statement"}:
+                security -= 1
+                findings.append(Finding("warning", "security",
+                                        f"Parameter '{prop_name}' is an unconstrained command/SQL string; this is the classic injection surface.", name,
+                                        code="security.unconstrained-command", points=1,
+                                        fix="Constrain command/SQL parameters (enum/pattern/maxLength), prefer structured arguments over raw strings, and validate server-side."))
+            elif words & {"url", "uri", "endpoint", "host", "hostname"}:
                 security -= 0.5
                 findings.append(Finding("info", "security",
-                                        f"Parameter '{prop_name}' is an unconstrained string; validate paths/commands server-side.", name,
+                                        f"Parameter '{prop_name}' is an unconstrained URL/host string; guard against SSRF (private IPs, metadata endpoints) server-side.", name,
+                                        code="security.unconstrained-url", points=0.5,
+                                        fix="Constrain URL/host parameters (format: uri, pattern allowlist) and block private/metadata addresses server-side."))
+            elif words & {"path", "file", "filepath", "filename", "dir",
+                          "directory", "folder", "query"}:
+                security -= 0.5
+                findings.append(Finding("info", "security",
+                                        f"Parameter '{prop_name}' is an unconstrained string; validate paths/queries server-side.", name,
                                         code="security.unconstrained-string", points=0.5,
-                                        fix="Constrain path/command/query/url parameters (pattern/enum/format/maxLength) and validate server-side."))
+                                        fix="Constrain path/file/query parameters (pattern/enum/format/maxLength) and validate server-side."))
     security = max(security, 0.0)
 
     # ---- Spec compliance (15) ----------------------------------------------
@@ -479,6 +530,46 @@ def check_server(info: ServerInfo) -> Report:
         spec -= 1
     spec = max(min(spec, 15.0), 0.0)
 
+    # Annotation coverage stats (reported, and flagged when thin): clients
+    # can only gate what servers declare.
+    hint_keys = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+    annotation_stats = {
+        "tools": len(tools),
+        "annotated": sum(1 for t in tools
+                         if any(k in (t.get("annotations") or {}) for k in hint_keys)),
+        "readOnly": sum(1 for t in tools
+                        if (t.get("annotations") or {}).get("readOnlyHint") is True),
+        "destructive": sum(1 for t in tools
+                           if (t.get("annotations") or {}).get("destructiveHint") is True),
+        "openWorld": sum(1 for t in tools
+                         if (t.get("annotations") or {}).get("openWorldHint") is True),
+    }
+    annotation_stats["coveragePct"] = round(
+        100 * annotation_stats["annotated"] / len(tools)) if tools else 100
+    if len(tools) >= 3 and annotation_stats["coveragePct"] < 50:
+        findings.append(Finding(
+            "info", "security",
+            f"Only {annotation_stats['annotated']}/{len(tools)} tools carry "
+            "annotations; clients cannot gate the rest.",
+            code="security.annotation-coverage",
+            fix="Annotate every tool (readOnlyHint/destructiveHint/openWorldHint) so clients can gate risky ones."))
+    for kind, items in (("prompt", info.prompts), ("resource", info.resources)):
+        for item in items:
+            if isinstance(item, dict) and not str(item.get("description", "") or "").strip():
+                findings.append(Finding(
+                    "info", "documentation",
+                    f"{kind.capitalize()} '{item.get('name', '?')}' has no description.",
+                    code=f"doc.undocumented-{kind}",
+                    fix=f"Add a description to every {kind}."))
+    token_estimate = _estimate_tokens(info)
+    if token_estimate > 8000:
+        findings.append(Finding(
+            "info", "documentation",
+            f"Tool list costs ~{token_estimate} tokens of context on every "
+            "request; consider trimming descriptions or splitting the server.",
+            code="doc.context-cost",
+            fix="Trim tool descriptions/schemas or split the server to cut per-request context cost."))
+
     report = Report(
         server_name=info.server_name or "(unnamed)",
         server_version=info.server_version,
@@ -494,7 +585,8 @@ def check_server(info: ServerInfo) -> Report:
             CategoryScore("Spec compliance", round(spec, 1), 15),
         ],
         findings=findings,
-        token_estimate=_estimate_tokens(info),
+        token_estimate=token_estimate,
+        annotation_stats=annotation_stats,
     )
     return report
 

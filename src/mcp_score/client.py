@@ -8,6 +8,7 @@ No third-party dependencies — standard library only.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import threading
 import urllib.error
@@ -15,7 +16,7 @@ import urllib.request
 from dataclasses import dataclass, field
 
 PROTOCOL_VERSION = "2025-03-26"
-CLIENT_INFO = {"name": "mcp-score", "version": "0.1.0"}
+CLIENT_INFO = {"name": "mcp-score", "version": "0.6.0"}
 
 
 class MCPClientError(Exception):
@@ -65,7 +66,8 @@ def _fill_from_initialize(info: ServerInfo, result: dict) -> None:
 
 
 class _StdioTransport:
-    def __init__(self, command: list[str], timeout: float):
+    def __init__(self, command: list[str], timeout: float,
+                 env: dict | None = None):
         self.timeout = timeout
         try:
             self.proc = subprocess.Popen(
@@ -75,6 +77,7 @@ class _StdioTransport:
                 stderr=subprocess.PIPE,
                 text=True,
                 bufsize=1,
+                env={**os.environ, **env} if env else None,
             )
         except FileNotFoundError as exc:
             raise MCPClientError(f"command not found: {command[0]}") from exc
@@ -122,6 +125,7 @@ class _StdioTransport:
             raise MCPClientError(f"timed out after {self.timeout:g}s waiting for {method}")
         if not result:
             tail = "; ".join(self._stderr_lines[-3:])
+            tail = tail.replace(os.path.expanduser("~"), "~")
             raise MCPClientError(f"server exited before answering {method}. stderr: {tail}")
         if "error" in result:
             err = result["error"] or {}
@@ -218,11 +222,12 @@ def fetch_server_info(
     url: str | None = None,
     timeout: float = 30.0,
     headers: dict | None = None,
+    env: dict | None = None,
 ) -> ServerInfo:
     """Connect to an MCP server and collect everything the checker needs."""
     if bool(command) == bool(url):
         raise MCPClientError("provide exactly one of command or url")
-    transport = _StdioTransport(command, timeout) if command else _HttpTransport(url, timeout, headers)  # type: ignore[arg-type]
+    transport = _StdioTransport(command, timeout, env=env) if command else _HttpTransport(url, timeout, headers)  # type: ignore[arg-type]
     info = ServerInfo(transport="stdio" if command else "http")
     try:
         result = transport.call("initialize", _init_params(), 1)
