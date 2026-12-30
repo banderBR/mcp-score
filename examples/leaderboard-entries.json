@@ -237,5 +237,159 @@
   "command": "uvx --from redis-mcp-server@latest redis-mcp-server --url redis://localhost:6379/0",
   "homepage": "https://github.com/redis/mcp-redis",
   "note": "No Redis running locally; tools were listed, never invoked."
+ },
+ {
+  "name": "azure (Microsoft)",
+  "command": "npx -y @azure/mcp@latest server start",
+  "homepage": "https://github.com/Azure/azure-mcp"
+ },
+ {
+  "name": "firebase (Google)",
+  "command": "npx -y firebase-tools@latest mcp",
+  "homepage": "https://firebase.google.com/docs/cli/mcp-server"
+ },
+ {
+  "name": "shopify-dev",
+  "command": "npx -y @shopify/dev-mcp@latest",
+  "homepage": "https://github.com/Shopify/dev-mcp"
+ },
+ {
+  "name": "aws-documentation (AWS Labs)",
+  "command": "uvx awslabs.aws-documentation-mcp-server@latest",
+  "homepage": "https://github.com/awslabs/mcp"
+ },
+ {
+  "name": "neon",
+  "command": "npx -y @neondatabase/mcp-server-neon start placeholder",
+  "homepage": "https://github.com/neondatabase/mcp-server-neon",
+  "note": "Placeholder credential is rejected at startup; listed as failed, not scored."
+ },
+ {
+  "name": "airtable",
+  "command": "npx -y airtable-mcp-server",
+  "homepage": "https://github.com/domdomegg/airtable-mcp-server",
+  "env": {
+   "AIRTABLE_API_KEY": "pat-placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "atlassian",
+  "command": "uvx mcp-atlassian",
+  "homepage": "https://github.com/sooperset/mcp-atlassian",
+  "env": {
+   "JIRA_URL": "https://example.atlassian.net",
+   "JIRA_USERNAME": "audit@example.com",
+   "JIRA_API_TOKEN": "placeholder"
+  },
+  "note": "Audited with placeholder credentials so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "postgres (Crystal DBA)",
+  "command": "uvx postgres-mcp postgresql://localhost:5432/db",
+  "homepage": "https://github.com/crystaldba/postgres-mcp"
+ },
+ {
+  "name": "kubernetes (Flux159)",
+  "command": "npx -y mcp-server-kubernetes",
+  "homepage": "https://github.com/Flux159/mcp-server-kubernetes",
+  "env": {
+   "KUBECONFIG": "examples/dummy-kubeconfig.yaml"
+  },
+  "note": "Placeholder kubeconfig (examples/dummy-kubeconfig.yaml); no cluster contacted, tools listed, never invoked."
+ },
+ {
+  "name": "playwright (ExecuteAutomation)",
+  "command": "npx -y @executeautomation/playwright-mcp-server",
+  "homepage": "https://github.com/executeautomation/mcp-playwright"
+ },
+ {
+  "name": "browserbase",
+  "command": "npx -y @browserbasehq/mcp-server-browserbase",
+  "homepage": "https://github.com/browserbase/mcp-server-browserbase",
+  "env": {
+   "BROWSERBASE_API_KEY": "placeholder",
+   "BROWSERBASE_PROJECT_ID": "placeholder"
+  },
+  "note": "Audited with placeholder credentials so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "perplexity",
+  "command": "npx -y @perplexity-ai/mcp-server",
+  "homepage": "https://github.com/perplexityai/modelcontextprotocol",
+  "env": {
+   "PERPLEXITY_API_KEY": "pplx-placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "brave-search (Brave)",
+  "command": "npx -y @brave/brave-search-mcp-server --transport stdio",
+  "homepage": "https://github.com/brave/brave-search-mcp-server",
+  "env": {
+   "BRAVE_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "blender",
+  "command": "uvx blender-mcp",
+  "homepage": "https://github.com/ahujasid/blender-mcp"
+ },
+ {
+  "name": "motherduck",
+  "command": "uvx mcp-server-motherduck --db-path /tmp/mcp-score-audit.duckdb",
+  "homepage": "https://github.com/motherduckdb/mcp-server-motherduck"
+ },
+ {
+  "name": "elasticsearch (Elastic)",
+  "command": "npx -y @elastic/mcp-server-elasticsearch",
+  "homepage": "https://github.com/elastic/mcp-server-elasticsearch",
+  "env": {
+   "ES_URL": "https://localhost:9200",
+   "ES_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "sentry (official, archived)",
+  "command": "uvx mcp-server-sentry --auth-token placeholder",
+  "homepage": "https://github.com/modelcontextprotocol/servers-archived",
+  "note": "Crashes on startup in our audit environment; listed as failed, not scored."
+ },
+ {
+  "name": "gitlab (official, archived)",
+  "command": "npx -y @modelcontextprotocol/server-gitlab",
+  "homepage": "https://github.com/modelcontextprotocol/servers-archived",
+  "env": {
+   "GITLAB_PERSONAL_ACCESS_TOKEN": "glpat-placeholder",
+   "GITLAB_API_URL": "https://gitlab.com/api/v4"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "apify",
+  "command": "npx -y @apify/actors-mcp-server",
+  "homepage": "https://github.com/apify/actors-mcp-server",
+  "env": {
+   "APIFY_TOKEN": "apify_api_placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "qdrant",
+  "command": "uvx mcp-server-qdrant",
+  "homepage": "https://github.com/qdrant/mcp-server-qdrant",
+  "env": {
+   "QDRANT_LOCAL_PATH": "/tmp/mcp-score-qdrant",
+   "COLLECTION_NAME": "audit"
+  },
+  "note": "Audited in local embedded mode; tools were listed, never invoked."
+ },
+ {
+  "name": "xcodebuild",
+  "command": "npx -y xcodebuildmcp@latest mcp",
+  "homepage": "https://github.com/getsentry/XcodeBuildMCP",
+  "note": "Audited on Linux; only the workflows that load without Xcode are listed."
  }
 ]
