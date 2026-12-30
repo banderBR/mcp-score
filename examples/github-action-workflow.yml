@@ -1,0 +1,30 @@
+# Copy this file to .github/workflows/mcp-score.yml in your MCP server's repo.
+# It audits your server on every push/PR, fails below the minimum score,
+# and posts the report as a PR comment.
+name: MCP Score
+
+on: [push, pull_request]
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # only needed for comment: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      # Set up whatever runtime your server needs, and build it if required.
+      - uses: actions/setup-node@v4 # remove if your server is not Node
+        with:
+          node-version: "20"
+      # - run: npm ci && npm run build
+
+      - uses: banderBR/mcp-score@v1
+        with:
+          # stdio command that starts your server (or use `url:` for HTTP):
+          command: "node dist/index.js"
+          # command: "python -m my_server"
+          min-score: "80"
+          comment: "true"
+          # badge-path: "mcp-score-badge.svg"  # regenerate the README badge
