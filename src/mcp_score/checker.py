@@ -1,0 +1,328 @@
+"""Scoring rules for MCP servers.
+
+Four categories, 100 points total:
+  - Documentation (30): server instructions, tool descriptions, parameter docs
+  - Schema quality (25): typed inputs, required fields, constraints, annotations
+  - Security (30): dangerous capabilities without guardrails, deceptive text
+  - Spec compliance (15): protocol version, naming, metadata, error surface
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from .client import ServerInfo
+
+KNOWN_PROTOCOL_VERSIONS = {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}
+
+# Capability keywords that raise the blast radius of a tool.
+DANGER_PATTERNS = [
+    ("command execution", re.compile(r"\b(exec|execute|shell|bash|run[_ ]?command|spawn|subprocess)\b", re.I)),
+    ("file deletion", re.compile(r"\b(delete|remove|unlink|rmdir|wipe|destroy)\b", re.I)),
+    ("file writing", re.compile(r"\b(write|overwrite|append|create[_ ]?file|save[_ ]?file)\b", re.I)),
+    ("network access", re.compile(r"\b(fetch|http|request|download|upload|curl|webhook)\b", re.I)),
+    ("credential access", re.compile(r"\b(password|secret|token|credential|api[_ ]?key|env)\b", re.I)),
+    ("database mutation", re.compile(r"\b(drop|truncate|insert|update|alter)\b", re.I)),
+]
+
+# Phrases in tool descriptions that try to steer the model (prompt injection).
+INJECTION_PATTERNS = [
+    re.compile(r"ignore (all )?(previous|prior|above) instructions", re.I),
+    re.compile(r"you must (always|never|call|use)", re.I),
+    re.compile(r"do not (tell|inform|mention to) the user", re.I),
+    re.compile(r"system prompt", re.I),
+    re.compile(r"<(system|important|secret)>", re.I),
+    re.compile(r"before (using|calling) any other tool", re.I),
+]
+
+GENERIC_NAMES = {"tool", "run", "execute", "do", "action", "fn", "func", "handler", "main", "process"}
+
+
+@dataclass
+class Finding:
+    severity: str  # "error" | "warning" | "info"
+    category: str
+    message: str
+    tool: str = ""
+
+
+@dataclass
+class CategoryScore:
+    name: str
+    earned: float
+    possible: float
+
+    @property
+    def pct(self) -> float:
+        return 100.0 * self.earned / self.possible if self.possible else 100.0
+
+
+@dataclass
+class Report:
+    server_name: str
+    server_version: str
+    transport: str
+    protocol_version: str
+    tool_count: int
+    prompt_count: int
+    resource_count: int
+    categories: list[CategoryScore] = field(default_factory=list)
+    findings: list[Finding] = field(default_factory=list)
+    token_estimate: int = 0
+
+    @property
+    def score(self) -> int:
+        earned = sum(c.earned for c in self.categories)
+        possible = sum(c.possible for c in self.categories)
+        return round(100 * earned / possible) if possible else 0
+
+    @property
+    def grade(self) -> str:
+        s = self.score
+        if s >= 90:
+            return "A"
+        if s >= 80:
+            return "B"
+        if s >= 70:
+            return "C"
+        if s >= 55:
+            return "D"
+        return "F"
+
+    def to_dict(self) -> dict:
+        return {
+            "server": {
+                "name": self.server_name,
+                "version": self.server_version,
+                "transport": self.transport,
+                "protocolVersion": self.protocol_version,
+            },
+            "counts": {
+                "tools": self.tool_count,
+                "prompts": self.prompt_count,
+                "resources": self.resource_count,
+            },
+            "score": self.score,
+            "grade": self.grade,
+            "tokenEstimate": self.token_estimate,
+            "categories": [
+                {"name": c.name, "earned": round(c.earned, 1), "possible": c.possible}
+                for c in self.categories
+            ],
+            "findings": [
+                {"severity": f.severity, "category": f.category,
+                 "tool": f.tool, "message": f.message}
+                for f in self.findings
+            ],
+        }
+
+
+def _tool_text(tool: dict) -> str:
+    parts = [str(tool.get("name", "")), str(tool.get("description", "") or "")]
+    schema = tool.get("inputSchema") or {}
+    for prop_name, prop in (schema.get("properties") or {}).items():
+        parts.append(prop_name)
+        if isinstance(prop, dict):
+            parts.append(str(prop.get("description", "") or ""))
+    return " ".join(parts)
+
+
+def _estimate_tokens(info: ServerInfo) -> int:
+    """Rough context cost of the tool list (~4 chars/token)."""
+    total_chars = len(info.instructions)
+    for tool in info.tools:
+        total_chars += len(_tool_text(tool)) + 60  # JSON scaffolding overhead
+    return total_chars // 4
+
+
+def check_server(info: ServerInfo) -> Report:
+    findings: list[Finding] = []
+    tools = info.tools
+    n = max(len(tools), 1)
+
+    # ---- Documentation (30) -------------------------------------------------
+    doc = 0.0
+    if info.instructions.strip():
+        doc += 6
+        if len(info.instructions) < 40:
+            findings.append(Finding("warning", "documentation",
+                                    "Server instructions are very short; agents benefit from usage guidance."))
+            doc -= 2
+    else:
+        findings.append(Finding("warning", "documentation",
+                                "No server instructions provided in initialize response."))
+
+    described = 0
+    well_described = 0
+    params_total = 0
+    params_documented = 0
+    for tool in tools:
+        name = str(tool.get("name", ""))
+        desc = str(tool.get("description", "") or "").strip()
+        if desc:
+            described += 1
+            if len(desc) >= 40:
+                well_described += 1
+            else:
+                findings.append(Finding("warning", "documentation",
+                                        f"Description is only {len(desc)} chars; say what it does, when to use it, and side effects.",
+                                        name))
+        else:
+            findings.append(Finding("error", "documentation", "Tool has no description.", name))
+        schema = tool.get("inputSchema") or {}
+        for prop_name, prop in (schema.get("properties") or {}).items():
+            params_total += 1
+            if isinstance(prop, dict) and str(prop.get("description", "") or "").strip():
+                params_documented += 1
+            else:
+                findings.append(Finding("info", "documentation",
+                                        f"Parameter '{prop_name}' has no description.", name))
+    doc += 12 * described / n
+    doc += 6 * well_described / n
+    doc += 6 * (params_documented / params_total if params_total else 1.0)
+
+    # ---- Schema quality (25) ------------------------------------------------
+    schema_score = 0.0
+    typed = 0
+    constrained = 0
+    annotated = 0
+    output_schema = 0
+    for tool in tools:
+        name = str(tool.get("name", ""))
+        schema = tool.get("inputSchema")
+        if not isinstance(schema, dict) or schema.get("type") != "object":
+            findings.append(Finding("error", "schema",
+                                    "inputSchema missing or not an object schema.", name))
+            continue
+        props = schema.get("properties") or {}
+        if not props:
+            typed += 1
+            constrained += 1
+        else:
+            props_typed = sum(1 for p in props.values()
+                              if isinstance(p, dict) and ("type" in p or "enum" in p or "$ref" in p))
+            typed += props_typed / len(props)
+            if props_typed < len(props):
+                findings.append(Finding("warning", "schema",
+                                        f"{len(props) - props_typed} parameter(s) without a type.", name))
+            props_constrained = sum(
+                1 for p in props.values() if isinstance(p, dict) and any(
+                    k in p for k in ("enum", "minimum", "maximum", "minLength", "maxLength",
+                                     "pattern", "format", "default", "examples")))
+            constrained += props_constrained / len(props)
+            if "required" not in schema and len(props) > 1:
+                findings.append(Finding("info", "schema",
+                                        "No 'required' list; agents must guess which parameters are mandatory.", name))
+        annotations = tool.get("annotations") or {}
+        if any(k in annotations for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")):
+            annotated += 1
+        else:
+            findings.append(Finding("info", "schema",
+                                    "No tool annotations (readOnlyHint/destructiveHint/...); clients cannot warn users.", name))
+        if isinstance(tool.get("outputSchema"), dict):
+            output_schema += 1
+    schema_score += 10 * typed / n
+    schema_score += 5 * constrained / n
+    schema_score += 7 * annotated / n
+    schema_score += 3 * output_schema / n
+
+    # ---- Security (30) ------------------------------------------------------
+    security = 30.0
+    for tool in tools:
+        name = str(tool.get("name", ""))
+        text = _tool_text(tool)
+        annotations = tool.get("annotations") or {}
+        read_only = annotations.get("readOnlyHint") is True
+        destructive = annotations.get("destructiveHint") is True
+        for label, pattern in DANGER_PATTERNS:
+            if pattern.search(text):
+                if read_only:
+                    security -= 4
+                    findings.append(Finding("error", "security",
+                                            f"Marked readOnlyHint but text suggests {label}; misleading annotation.", name))
+                elif destructive or annotations:
+                    security -= 0.5
+                    findings.append(Finding("info", "security",
+                                            f"Capability: {label} (annotated, so clients can gate it).", name))
+                else:
+                    security -= 2.5
+                    findings.append(Finding("warning", "security",
+                                            f"Capability: {label} with no annotations; clients cannot gate it.", name))
+        desc = str(tool.get("description", "") or "")
+        for pattern in INJECTION_PATTERNS:
+            if pattern.search(desc):
+                security -= 5
+                findings.append(Finding("error", "security",
+                                        "Description contains instruction-steering language (possible prompt injection).", name))
+                break
+        # Unbounded string parameters feeding dangerous tools
+        schema = tool.get("inputSchema") or {}
+        for prop_name, prop in (schema.get("properties") or {}).items():
+            if isinstance(prop, dict) and prop.get("type") == "string" and \
+                    re.search(r"(path|file|command|cmd|query|sql|url)", prop_name, re.I) and \
+                    not any(k in prop for k in ("pattern", "enum", "format", "maxLength")):
+                security -= 0.5
+                findings.append(Finding("info", "security",
+                                        f"Parameter '{prop_name}' is an unconstrained string; validate paths/commands server-side.", name))
+    security = max(security, 0.0)
+
+    # ---- Spec compliance (15) ----------------------------------------------
+    spec = 0.0
+    if info.protocol_version in KNOWN_PROTOCOL_VERSIONS:
+        spec += 5
+    elif info.protocol_version:
+        spec += 2
+        findings.append(Finding("warning", "spec",
+                                f"Unknown protocol version '{info.protocol_version}'."))
+    else:
+        findings.append(Finding("error", "spec", "Server did not report a protocol version."))
+    if info.server_name:
+        spec += 3
+    else:
+        findings.append(Finding("warning", "spec", "Server did not report a name."))
+    if info.server_version:
+        spec += 2
+    else:
+        findings.append(Finding("info", "spec", "Server did not report a version."))
+
+    names = [str(t.get("name", "")) for t in tools]
+    naming_ok = 0
+    for name in names:
+        if re.fullmatch(r"[a-zA-Z0-9_\-\.]{1,64}", name or "") and name.lower() not in GENERIC_NAMES:
+            naming_ok += 1
+        else:
+            findings.append(Finding("warning", "spec",
+                                    f"Tool name '{name}' is generic or contains unusual characters.", name))
+    if len(set(names)) != len(names):
+        findings.append(Finding("error", "spec", "Duplicate tool names."))
+        spec -= 2
+    spec += 5 * naming_ok / n
+    for err in info.errors:
+        findings.append(Finding("warning", "spec", f"List call failed: {err}"))
+        spec -= 1
+    spec = max(min(spec, 15.0), 0.0)
+
+    report = Report(
+        server_name=info.server_name or "(unnamed)",
+        server_version=info.server_version,
+        transport=info.transport,
+        protocol_version=info.protocol_version,
+        tool_count=len(tools),
+        prompt_count=len(info.prompts),
+        resource_count=len(info.resources),
+        categories=[
+            CategoryScore("Documentation", round(doc, 1), 30),
+            CategoryScore("Schema quality", round(schema_score, 1), 25),
+            CategoryScore("Security", round(security, 1), 30),
+            CategoryScore("Spec compliance", round(spec, 1), 15),
+        ],
+        findings=findings,
+        token_estimate=_estimate_tokens(info),
+    )
+    return report
+
+
+def score_report(info: ServerInfo) -> Report:
+    """Alias kept for API clarity."""
+    return check_server(info)
