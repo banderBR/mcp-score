@@ -50,7 +50,7 @@ class TestServeMode(unittest.TestCase):
         self.assertEqual(reply["result"]["protocolVersion"], "2025-03-26")
         reply = handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         names = [t["name"] for t in reply["result"]["tools"]]
-        self.assertEqual(names, ["score_server", "score_tools"])
+        self.assertEqual(names, ["score_server", "score_tools", "compare_scores"])
 
     def test_notification_gets_no_reply(self):
         self.assertIsNone(handle_message(
