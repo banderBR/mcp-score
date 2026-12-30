@@ -172,6 +172,25 @@ def _tool_text(tool: dict) -> str:
     return " ".join(parts)
 
 
+def _type_matches(declared: str, value) -> bool:
+    """Does a default/example value match its declared JSON Schema type?"""
+    if declared == "string":
+        return isinstance(value, str)
+    if declared == "boolean":
+        return isinstance(value, bool)
+    if declared == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if declared == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if declared == "array":
+        return isinstance(value, list)
+    if declared == "object":
+        return isinstance(value, dict)
+    if declared == "null":
+        return value is None
+    return True  # unknown/composite type: don't guess
+
+
 def _estimate_tokens(info: ServerInfo) -> int:
     """Rough context cost of the tool list (~4 chars/token)."""
     total_chars = len(info.instructions)
@@ -221,6 +240,12 @@ def check_server(info: ServerInfo) -> Report:
             findings.append(Finding("error", "documentation", "Tool has no description.", name,
                                     code="doc.no-description", points=18 / n,
                                     fix="Add a description to every tool: what it does, when to use it, and side effects."))
+        if not str(tool.get("title", "") or "").strip() and \
+                not str((tool.get("annotations") or {}).get("title", "") or "").strip():
+            findings.append(Finding("info", "documentation",
+                                    "Tool has no title; clients show the raw name to users.", name,
+                                    code="doc.no-title",
+                                    fix="Add a human-readable title to every tool for client UIs."))
         schema = tool.get("inputSchema") or {}
         for prop_name, prop in (schema.get("properties") or {}).items():
             params_total += 1
@@ -333,6 +358,55 @@ def check_server(info: ServerInfo) -> Report:
                         f"Parameter '{prop_name}' has duplicate values in its enum.",
                         name, code="schema.duplicate-enum", points=0.5,
                         fix="Remove duplicate values from enums."))
+                elif isinstance(enum, list):
+                    folded = [v.lower() for v in enum if isinstance(v, str)]
+                    if len(folded) != len(set(folded)):
+                        schema_score -= 0.5
+                        findings.append(Finding(
+                            "warning", "schema",
+                            f"Parameter '{prop_name}' has enum values that differ "
+                            "only by case; agents guess the casing wrong.",
+                            name, code="schema.enum-case-duplicate", points=0.5,
+                            fix="Use one casing per enum value; accept case-insensitive input server-side if needed."))
+                if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_\-\.]*", prop_name or ""):
+                    schema_score -= 0.5
+                    findings.append(Finding(
+                        "warning", "schema",
+                        f"Parameter name '{prop_name}' contains spaces or unusual "
+                        "characters; agents and clients handle it inconsistently.",
+                        name, code="schema.bad-parameter-name", points=0.5,
+                        fix="Name parameters with letters, digits, '_' or '-' and no spaces."))
+                declared = prop.get("type")
+                for label, value in [("default", prop.get("default"))] + \
+                        [("example", v) for v in (prop.get("examples") or [])]:
+                    if value is None or label == "default" and "default" not in prop:
+                        continue
+                    if isinstance(declared, str) and not _type_matches(declared, value):
+                        schema_score -= 0.5
+                        findings.append(Finding(
+                            "warning", "schema",
+                            f"Parameter '{prop_name}' {label} {value!r} does not "
+                            f"match its declared type '{declared}'.",
+                            name, code="schema.default-type-mismatch", points=0.5,
+                            fix="Make defaults/examples match the declared parameter type."))
+                        break
+                if "default" in prop and isinstance(enum, list) and enum \
+                        and prop["default"] not in enum:
+                    schema_score -= 0.5
+                    findings.append(Finding(
+                        "warning", "schema",
+                        f"Parameter '{prop_name}' default {prop['default']!r} is "
+                        "not one of its enum values.",
+                        name, code="schema.default-not-in-enum", points=0.5,
+                        fix="Set the default to one of the enum values, or widen the enum."))
+                if prop_name in (schema.get("required") or []) and "default" in prop:
+                    schema_score -= 0.5
+                    findings.append(Finding(
+                        "warning", "schema",
+                        f"Parameter '{prop_name}' is both required and has a "
+                        "default; clients disagree on whether it may be omitted.",
+                        name, code="schema.required-with-default", points=0.5,
+                        fix="Pick one: required parameters should not carry a default."))
         annotations = tool.get("annotations") or {}
         if any(k in annotations for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")):
             annotated += 1
@@ -521,6 +595,21 @@ def check_server(info: ServerInfo) -> Report:
                                 "Tool names that differ only by case/punctuation confuse agents and clients.",
                                 code="spec.confusable-tool-names", points=1,
                                 fix="Rename tools that differ only by case or punctuation."))
+        spec -= 1
+    styles = set()
+    for name in names:
+        if "_" in name:
+            styles.add("snake_case")
+        if re.search(r"[a-z][A-Z]", name):
+            styles.add("camelCase")
+        if "-" in name:
+            styles.add("kebab-case")
+    if len(styles) > 1:
+        findings.append(Finding("warning", "spec",
+                                f"Tool names mix naming styles ({', '.join(sorted(styles))}); "
+                                "agents copy names less reliably when conventions drift.",
+                                code="spec.mixed-naming", points=1,
+                                fix="Pick one tool-naming style (snake_case is most common) and use it for every tool."))
         spec -= 1
     spec += 5 * naming_ok / n
     for err in info.errors:

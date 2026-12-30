@@ -1,4 +1,4 @@
-"""Command-line interface: check / badge / diff / history / serve / leaderboard."""
+"""Command-line interface: check / badge / diff / history / init / serve / leaderboard."""
 
 from __future__ import annotations
 
@@ -16,7 +16,11 @@ from .checker import Report, check_server
 from .config import apply_ignore, load_config
 from .client import MCPClientError, fetch_server_info
 from .html_report import render_html
-from .leaderboard import load_entries, render_leaderboard, rows_from_reports, score_entries
+from .leaderboard import (load_entries, render_leaderboard,
+                          render_leaderboard_html, rows_from_reports, score_entries)
+from .outputs import render_junit, render_sarif
+from .scaffold import init_repo
+from .watch import watch as watch_files
 from .server import serve as serve_mcp
 
 SEVERITY_ICON = {"error": "✗", "warning": "⚠", "info": "·"}
@@ -158,6 +162,16 @@ def main(argv: list[str] | None = None) -> int:
                             "supports min-score and ignore = [rule codes]")
     check.add_argument("--history", metavar="PATH",
                        help="append this score to a history JSON file and show the trend")
+    check.add_argument("--sarif", metavar="PATH",
+                       help="write a SARIF report to PATH (GitHub code scanning)")
+    check.add_argument("--junit", metavar="PATH",
+                       help="write a JUnit XML report to PATH (CI test reporters)")
+    check.add_argument("--watch", action="store_true",
+                       help="re-score whenever watched files change (Ctrl-C to stop)")
+    check.add_argument("--watch-path", action="append", default=[], metavar="PATH",
+                       help="file/dir to watch with --watch (repeatable; default: current dir)")
+    check.add_argument("--watch-interval", type=float, default=1.0,
+                       help="seconds between watch polls (default 1)")
     check.add_argument("--min-score", type=int, default=None,
                        help="exit with code 2 if the score is below this threshold (CI gate)")
 
@@ -175,6 +189,16 @@ def main(argv: list[str] | None = None) -> int:
     badge.add_argument("--label", default="MCP Score", help="badge label")
     badge.add_argument("--config", metavar="PATH",
                        help="config file (default: ./mcp-score.toml if present)")
+
+    init = sub.add_parser("init", help="scaffold mcp-score.toml + GitHub workflow "
+                                       "in a repo and print the badge snippet")
+    init.add_argument("--dir", default=".", help="repo directory (default: current)")
+    init.add_argument("--command", default="python -m my_server",
+                      help="how CI should start your server")
+    init.add_argument("--min-score", type=int, default=80,
+                      help="CI gate written into config/workflow (default 80)")
+    init.add_argument("--force", action="store_true",
+                      help="overwrite existing scaffold files")
 
     sub.add_parser("serve", help="run MCP Score itself as an MCP server over stdio "
                                   "(tools: score_server, score_tools, compare_scores)")
@@ -201,6 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     board.add_argument("--entries", help="JSON file: list of {name, command|url, homepage?}")
     board.add_argument("--reports-dir", help="directory of saved 'check --json' reports instead of live audits")
     board.add_argument("--output", help="write Markdown here instead of stdout")
+    board.add_argument("--html", metavar="PATH",
+                       help="also write a standalone HTML leaderboard page to PATH")
     board.add_argument("--title", default="MCP Score leaderboard", help="table title")
     board.add_argument("--timeout", type=float, default=30.0, help="seconds per request (default 30)")
 
@@ -208,6 +234,17 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.subcommand == "serve":
         return serve_mcp()
+
+    if args.subcommand == "init":
+        result = init_repo(directory=args.dir, command=args.command,
+                           min_score=args.min_score, force=args.force)
+        for relpath in result["created"]:
+            print(f"created {relpath}")
+        for relpath in result["skipped"]:
+            print(f"skipped {relpath} (exists; --force to overwrite)")
+        print("\nAdd this to your README:\n")
+        print(result["badge"])
+        return 0
 
     if args.subcommand == "history":
         try:
@@ -270,6 +307,12 @@ def main(argv: list[str] | None = None) -> int:
         markdown = render_leaderboard(
             rows, title=args.title,
             generated=datetime.date.today().isoformat())
+        if args.html:
+            with open(args.html, "w", encoding="utf-8") as fh:
+                fh.write(render_leaderboard_html(
+                    rows, title=args.title,
+                    generated=datetime.date.today().isoformat()))
+            print(f"HTML leaderboard → {args.html}")
         if args.output:
             with open(args.output, "w", encoding="utf-8") as fh:
                 fh.write(markdown)
@@ -291,6 +334,21 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    if getattr(args, "watch", False):
+        paths = args.watch_path or ["."]
+        print(f"watching {', '.join(paths)} — re-scoring on change, Ctrl-C to stop",
+              file=sys.stderr)
+        def _rerun(changed_paths):
+            if changed_paths:
+                print(f"\nchanged: {', '.join(changed_paths[:5])}"
+                      f"{'…' if len(changed_paths) > 5 else ''}", file=sys.stderr)
+            _audit_once(args, config)
+        watch_files(paths, _rerun, interval=args.watch_interval)
+        return 0
+    return _audit_once(args, config)
+
+
+def _audit_once(args, config) -> int:
     try:
         info = _fetch(args)
     except MCPClientError as exc:
@@ -309,6 +367,15 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
+    min_score = args.min_score if args.min_score is not None else config.get("min_score")
+    if getattr(args, "sarif", None):
+        with open(args.sarif, "w", encoding="utf-8") as fh:
+            fh.write(render_sarif(report))
+        print(f"SARIF report → {args.sarif}", file=sys.stderr if args.json else sys.stdout)
+    if getattr(args, "junit", None):
+        with open(args.junit, "w", encoding="utf-8") as fh:
+            fh.write(render_junit(report, min_score=min_score))
+        print(f"JUnit report → {args.junit}", file=sys.stderr if args.json else sys.stdout)
     if args.html:
         page = render_html(report, generated=datetime.date.today().isoformat())
         with open(args.html, "w", encoding="utf-8") as fh:
@@ -331,7 +398,6 @@ def main(argv: list[str] | None = None) -> int:
             print(render_fixes(report))
     if history_result is not None and not args.json:
         print(trend_line(history_result))
-    min_score = args.min_score if args.min_score is not None else config.get("min_score")
     if min_score is not None and report.score < min_score:
         print(f"score {report.score} is below min-score {min_score}", file=sys.stderr)
         return 2
