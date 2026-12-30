@@ -11,6 +11,7 @@ import sys
 from . import __version__
 from .badge import badge_svg
 from .checker import Report, check_server
+from .config import apply_ignore, load_config
 from .client import MCPClientError, fetch_server_info
 from .html_report import render_html
 from .leaderboard import load_entries, render_leaderboard, rows_from_reports, score_entries
@@ -51,6 +52,18 @@ def render_text(report: Report, verbose: bool = False) -> str:
     return "\n".join(lines)
 
 
+def render_fixes(report: Report) -> str:
+    """Ranked fix list: what to change first to raise the score."""
+    suggestions = [g for g in report.suggestions() if g["points"] > 0]
+    if not suggestions:
+        return "No scored fixes left — nothing is costing points."
+    lines = ["", "How to raise the score (ranked by points):"]
+    for i, g in enumerate(suggestions, 1):
+        tools = f" [{', '.join(g['tools'][:4])}{'…' if len(g['tools']) > 4 else ''}]" if g["tools"] else ""
+        lines.append(f"  {i}. (+~{g['points']:g} pts, {g['count']} finding(s)){tools} {g['fix']}")
+    return "\n".join(lines)
+
+
 def render_markdown(report: Report) -> str:
     lines = [f"## MCP Score: {report.score}/100 (grade {report.grade})", ""]
     lines.append(f"**{report.server_name}** {report.server_version} · "
@@ -67,6 +80,12 @@ def render_markdown(report: Report) -> str:
         for f in shown:
             where = f" `{f.tool}`" if f.tool else ""
             lines.append(f"- **{f.severity}**{where}: {f.message}")
+    suggestions = [g for g in report.suggestions() if g["points"] > 0]
+    if suggestions:
+        lines.append("")
+        lines.append("### How to raise the score")
+        for g in suggestions:
+            lines.append(f"- (+~{g['points']:g} pts) {g['fix']}")
     return "\n".join(lines) + "\n"
 
 
@@ -103,6 +122,11 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("--html", metavar="PATH",
                        help="write a standalone HTML report to PATH (shareable, no external assets)")
     check.add_argument("--verbose", action="store_true", help="show info-level findings too")
+    check.add_argument("--fix", action="store_true",
+                       help="append a ranked list of fixes, most points first")
+    check.add_argument("--config", metavar="PATH",
+                       help="config file (default: ./mcp-score.toml if present); "
+                            "supports min-score and ignore = [rule codes]")
     check.add_argument("--min-score", type=int, default=None,
                        help="exit with code 2 if the score is below this threshold (CI gate)")
 
@@ -110,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
     _add_target_args(badge)
     badge.add_argument("--output", default="mcp-score-badge.svg", help="badge file to write")
     badge.add_argument("--label", default="MCP Score", help="badge label")
+    badge.add_argument("--config", metavar="PATH",
+                       help="config file (default: ./mcp-score.toml if present)")
 
     sub.add_parser("serve", help="run MCP Score itself as an MCP server over stdio "
                                   "(tools: score_server, score_tools)")
@@ -150,11 +176,17 @@ def main(argv: list[str] | None = None) -> int:
             print(markdown)
         return 0
     try:
+        config = load_config(getattr(args, "config", None))
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    try:
         info = _fetch(args)
     except MCPClientError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     report = check_server(info)
+    apply_ignore(report, config.get("ignore", []))
 
     if args.subcommand == "badge":
         svg = badge_svg(report.score, report.grade, label=args.label)
@@ -174,8 +206,11 @@ def main(argv: list[str] | None = None) -> int:
         print(render_markdown(report))
     else:
         print(render_text(report, verbose=args.verbose))
-    if args.min_score is not None and report.score < args.min_score:
-        print(f"score {report.score} is below --min-score {args.min_score}", file=sys.stderr)
+        if args.fix:
+            print(render_fixes(report))
+    min_score = args.min_score if args.min_score is not None else config.get("min_score")
+    if min_score is not None and report.score < min_score:
+        print(f"score {report.score} is below min-score {min_score}", file=sys.stderr)
         return 2
     return 0
 

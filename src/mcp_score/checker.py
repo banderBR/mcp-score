@@ -58,6 +58,9 @@ class Finding:
     category: str
     message: str
     tool: str = ""
+    code: str = ""       # stable rule code, e.g. "security.injection" (for config ignore lists)
+    points: float = 0.0  # approximate points this finding cost
+    fix: str = ""        # actionable fix, grouped into ranked suggestions
 
 
 @dataclass
@@ -125,10 +128,36 @@ class Report:
             ],
             "findings": [
                 {"severity": f.severity, "category": f.category,
-                 "tool": f.tool, "message": f.message}
+                 "tool": f.tool, "message": f.message, "code": f.code,
+                 "points": round(f.points, 2), "fix": f.fix}
                 for f in self.findings
             ],
+            "suggestions": self.suggestions(),
         }
+
+    def suggestions(self) -> list[dict]:
+        """Ranked, actionable fixes: findings grouped by fix, most points first.
+
+        Each entry: {"fix", "points" (approx. total recoverable), "count",
+        "tools", "codes"}. Points are estimates from the scoring rules, so
+        treat the ranking as guidance, not a promise.
+        """
+        groups: dict[str, dict] = {}
+        for f in self.findings:
+            if not f.fix:
+                continue
+            g = groups.setdefault(f.fix, {"fix": f.fix, "points": 0.0,
+                                          "count": 0, "tools": [], "codes": []})
+            g["points"] += f.points
+            g["count"] += 1
+            if f.tool and f.tool not in g["tools"]:
+                g["tools"].append(f.tool)
+            if f.code and f.code not in g["codes"]:
+                g["codes"].append(f.code)
+        ranked = sorted(groups.values(), key=lambda g: (-g["points"], -g["count"], g["fix"]))
+        for g in ranked:
+            g["points"] = round(g["points"], 2)
+        return ranked
 
 
 def _tool_text(tool: dict) -> str:
@@ -160,11 +189,15 @@ def check_server(info: ServerInfo) -> Report:
         doc += 6
         if len(info.instructions) < 40:
             findings.append(Finding("warning", "documentation",
-                                    "Server instructions are very short; agents benefit from usage guidance."))
+                                    "Server instructions are very short; agents benefit from usage guidance.",
+                                    code="doc.short-instructions", points=2,
+                                    fix="Expand the server instructions with usage guidance (when to use which tool, limits, examples)."))
             doc -= 2
     else:
         findings.append(Finding("warning", "documentation",
-                                "No server instructions provided in initialize response."))
+                                "No server instructions provided in initialize response.",
+                                code="doc.no-instructions", points=6,
+                                fix="Add server instructions to the initialize response explaining what the server is for and how to use its tools."))
 
     described = 0
     well_described = 0
@@ -180,9 +213,12 @@ def check_server(info: ServerInfo) -> Report:
             else:
                 findings.append(Finding("warning", "documentation",
                                         f"Description is only {len(desc)} chars; say what it does, when to use it, and side effects.",
-                                        name))
+                                        name, code="doc.short-description", points=6 / n,
+                                        fix="Write tool descriptions of 40+ chars: what it does, when to use it, and side effects."))
         else:
-            findings.append(Finding("error", "documentation", "Tool has no description.", name))
+            findings.append(Finding("error", "documentation", "Tool has no description.", name,
+                                    code="doc.no-description", points=18 / n,
+                                    fix="Add a description to every tool: what it does, when to use it, and side effects."))
         schema = tool.get("inputSchema") or {}
         for prop_name, prop in (schema.get("properties") or {}).items():
             params_total += 1
@@ -190,10 +226,16 @@ def check_server(info: ServerInfo) -> Report:
                 params_documented += 1
             else:
                 findings.append(Finding("info", "documentation",
-                                        f"Parameter '{prop_name}' has no description.", name))
+                                        f"Parameter '{prop_name}' has no description.", name,
+                                        code="doc.undocumented-parameter",
+                                        fix="Add a description to every parameter."))
     doc += 12 * described / n
     doc += 6 * well_described / n
     doc += 6 * (params_documented / params_total if params_total else 1.0)
+    if params_total:
+        for f in findings:
+            if f.code == "doc.undocumented-parameter":
+                f.points = 6 / params_total
     # Copy-pasted descriptions: agents cannot tell the tools apart.
     desc_counts: dict[str, int] = {}
     for tool in tools:
@@ -205,14 +247,17 @@ def check_server(info: ServerInfo) -> Report:
                     "info", "documentation",
                     f"Description is {len(desc)} chars; long descriptions tax every "
                     "request's context. Trim to what/when/side-effects.",
-                    str(tool.get("name", ""))))
+                    str(tool.get("name", "")), code="doc.bloated-description",
+                    fix="Trim descriptions over 1500 chars to what/when/side-effects to cut context cost."))
     for desc, count in desc_counts.items():
         if count > 1:
             doc -= min(3.0, float(count - 1))
             findings.append(Finding(
                 "warning", "documentation",
                 f"{count} tools share the identical description; agents cannot "
-                "tell them apart."))
+                "tell them apart.", code="doc.duplicate-description",
+                points=min(3.0, float(count - 1)),
+                fix="Give each tool a distinct description so agents can tell them apart."))
     doc = max(min(doc, 30.0), 0.0)
 
     # ---- Schema quality (25) ------------------------------------------------
@@ -226,7 +271,9 @@ def check_server(info: ServerInfo) -> Report:
         schema = tool.get("inputSchema")
         if not isinstance(schema, dict) or schema.get("type") != "object":
             findings.append(Finding("error", "schema",
-                                    "inputSchema missing or not an object schema.", name))
+                                    "inputSchema missing or not an object schema.", name,
+                                    code="schema.missing-input-schema", points=15 / n,
+                                    fix="Give every tool an object inputSchema with typed properties."))
             continue
         props = schema.get("properties") or {}
         if not props:
@@ -238,7 +285,10 @@ def check_server(info: ServerInfo) -> Report:
             typed += props_typed / len(props)
             if props_typed < len(props):
                 findings.append(Finding("warning", "schema",
-                                        f"{len(props) - props_typed} parameter(s) without a type.", name))
+                                        f"{len(props) - props_typed} parameter(s) without a type.", name,
+                                        code="schema.untyped-parameter",
+                                        points=10 * (len(props) - props_typed) / len(props) / n,
+                                        fix="Add a type (or enum/$ref) to every parameter."))
             props_constrained = sum(
                 1 for p in props.values() if isinstance(p, dict) and any(
                     k in p for k in ("enum", "minimum", "maximum", "minLength", "maxLength",
@@ -247,17 +297,21 @@ def check_server(info: ServerInfo) -> Report:
             constrained += props_constrained / len(props)
             if "required" not in schema and len(props) > 1:
                 findings.append(Finding("info", "schema",
-                                        "No 'required' list; agents must guess which parameters are mandatory.", name))
+                                        "No 'required' list; agents must guess which parameters are mandatory.", name,
+                                        code="schema.no-required",
+                                        fix="Add a 'required' list naming the mandatory parameters."))
             unknown_required = [r for r in (schema.get("required") or []) if r not in props]
             if unknown_required:
                 schema_score -= 1
                 findings.append(Finding("error", "schema",
                                         f"'required' lists unknown parameter(s): {', '.join(map(str, unknown_required))}.",
-                                        name))
+                                        name, code="schema.unknown-required", points=1,
+                                        fix="Make 'required' list only parameters that exist in properties."))
             if props and schema.get("additionalProperties") is not False:
                 findings.append(Finding("info", "schema",
                                         "inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently.",
-                                        name))
+                                        name, code="schema.additional-properties",
+                                        fix="Set additionalProperties: false so hallucinated parameters are rejected."))
             for prop_name, prop in props.items():
                 if not isinstance(prop, dict):
                     continue
@@ -266,20 +320,25 @@ def check_server(info: ServerInfo) -> Report:
                     findings.append(Finding(
                         "warning", "schema",
                         f"Parameter '{prop_name}' is an array without an 'items' "
-                        "schema; agents must guess the element type.", name))
+                        "schema; agents must guess the element type.", name,
+                        code="schema.array-without-items", points=0.5,
+                        fix="Add an 'items' schema to array parameters."))
                 enum = prop.get("enum")
                 if isinstance(enum, list) and len(enum) != len({repr(v) for v in enum}):
                     schema_score -= 0.5
                     findings.append(Finding(
                         "warning", "schema",
                         f"Parameter '{prop_name}' has duplicate values in its enum.",
-                        name))
+                        name, code="schema.duplicate-enum", points=0.5,
+                        fix="Remove duplicate values from enums."))
         annotations = tool.get("annotations") or {}
         if any(k in annotations for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")):
             annotated += 1
         else:
             findings.append(Finding("info", "schema",
-                                    "No tool annotations (readOnlyHint/destructiveHint/...); clients cannot warn users.", name))
+                                    "No tool annotations (readOnlyHint/destructiveHint/...); clients cannot warn users.", name,
+                                    code="schema.no-annotations", points=7 / n,
+                                    fix="Add tool annotations (readOnlyHint/destructiveHint/idempotentHint/openWorldHint) so clients can gate risky tools."))
         if isinstance(tool.get("outputSchema"), dict):
             output_schema += 1
     schema_score += 10 * typed / n
@@ -301,7 +360,9 @@ def check_server(info: ServerInfo) -> Report:
                 if read_only:
                     security -= 4
                     findings.append(Finding("error", "security",
-                                            f"Marked readOnlyHint but text suggests {label}; misleading annotation.", name))
+                                            f"Marked readOnlyHint but text suggests {label}; misleading annotation.", name,
+                                            code="security.misleading-readonly", points=4,
+                                            fix="Remove readOnlyHint from tools that can change state, or rename/re-describe them honestly."))
                 elif destructive or annotations:
                     security -= 0.5
                     findings.append(Finding("info", "security",
@@ -309,16 +370,22 @@ def check_server(info: ServerInfo) -> Report:
                 else:
                     security -= 2.5
                     findings.append(Finding("warning", "security",
-                                            f"Capability: {label} with no annotations; clients cannot gate it.", name))
+                                            f"Capability: {label} with no annotations; clients cannot gate it.", name,
+                                            code="security.unannotated-capability", points=2.5,
+                                            fix="Annotate dangerous tools (destructiveHint/openWorldHint) so clients can gate them."))
         if read_only and destructive:
             security -= 2
             findings.append(Finding("error", "security",
-                                    "Contradictory annotations: readOnlyHint and destructiveHint are both true.", name))
+                                    "Contradictory annotations: readOnlyHint and destructiveHint are both true.", name,
+                                    code="security.contradictory-annotations", points=2,
+                                    fix="Pick one: a tool cannot be both readOnlyHint and destructiveHint."))
         desc = str(tool.get("description", "") or "")
         if HIDDEN_CHARS.search(name + desc):
             security -= 3
             findings.append(Finding("error", "security",
-                                    "Tool name/description contains invisible or bidi control characters (possible hidden instructions).", name))
+                                    "Tool name/description contains invisible or bidi control characters (possible hidden instructions).", name,
+                                    code="security.hidden-characters", points=3,
+                                    fix="Remove invisible/bidi control characters from tool names and descriptions."))
         schema_props = (tool.get("inputSchema") or {}).get("properties") or {}
         for prop_name, prop in schema_props.items():
             if not isinstance(prop, dict):
@@ -328,13 +395,17 @@ def check_server(info: ServerInfo) -> Report:
                 if isinstance(value, str) and any(p.search(value) for p in SECRET_VALUE_PATTERNS):
                     security -= 3
                     findings.append(Finding("error", "security",
-                                            f"Parameter '{prop_name}' has a credential-shaped default/example value; never ship real secrets in a schema.", name))
+                                            f"Parameter '{prop_name}' has a credential-shaped default/example value; never ship real secrets in a schema.", name,
+                                            code="security.credential-default", points=3,
+                                            fix="Remove credential-shaped defaults/examples from schemas; use obvious placeholders."))
                     break
         for pattern in INJECTION_PATTERNS:
             if pattern.search(desc):
                 security -= 5
                 findings.append(Finding("error", "security",
-                                        "Description contains instruction-steering language (possible prompt injection).", name))
+                                        "Description contains instruction-steering language (possible prompt injection).", name,
+                                        code="security.injection", points=5,
+                                        fix="Remove instruction-steering language from descriptions; describe the tool, don't command the model."))
                 break
         # Unbounded string parameters feeding dangerous tools
         schema = tool.get("inputSchema") or {}
@@ -344,7 +415,9 @@ def check_server(info: ServerInfo) -> Report:
                     not any(k in prop for k in ("pattern", "enum", "format", "maxLength")):
                 security -= 0.5
                 findings.append(Finding("info", "security",
-                                        f"Parameter '{prop_name}' is an unconstrained string; validate paths/commands server-side.", name))
+                                        f"Parameter '{prop_name}' is an unconstrained string; validate paths/commands server-side.", name,
+                                        code="security.unconstrained-string", points=0.5,
+                                        fix="Constrain path/command/query/url parameters (pattern/enum/format/maxLength) and validate server-side."))
     security = max(security, 0.0)
 
     # ---- Spec compliance (15) ----------------------------------------------
@@ -354,17 +427,25 @@ def check_server(info: ServerInfo) -> Report:
     elif info.protocol_version:
         spec += 2
         findings.append(Finding("warning", "spec",
-                                f"Unknown protocol version '{info.protocol_version}'."))
+                                f"Unknown protocol version '{info.protocol_version}'.",
+                                code="spec.unknown-protocol", points=3,
+                                fix="Use a known MCP protocol version in the initialize response."))
     else:
-        findings.append(Finding("error", "spec", "Server did not report a protocol version."))
+        findings.append(Finding("error", "spec", "Server did not report a protocol version.",
+                                code="spec.no-protocol", points=5,
+                                fix="Report protocolVersion in the initialize response."))
     if info.server_name:
         spec += 3
     else:
-        findings.append(Finding("warning", "spec", "Server did not report a name."))
+        findings.append(Finding("warning", "spec", "Server did not report a name.",
+                                code="spec.no-name", points=3,
+                                fix="Report serverInfo.name in the initialize response."))
     if info.server_version:
         spec += 2
     else:
-        findings.append(Finding("info", "spec", "Server did not report a version."))
+        findings.append(Finding("info", "spec", "Server did not report a version.",
+                                code="spec.no-version", points=2,
+                                fix="Report serverInfo.version in the initialize response."))
 
     names = [str(t.get("name", "")) for t in tools]
     naming_ok = 0
@@ -373,20 +454,28 @@ def check_server(info: ServerInfo) -> Report:
             naming_ok += 1
         else:
             findings.append(Finding("warning", "spec",
-                                    f"Tool name '{name}' is generic or contains unusual characters.", name))
+                                    f"Tool name '{name}' is generic or contains unusual characters.", name,
+                                    code="spec.bad-tool-name", points=5 / n,
+                                    fix="Use specific tool names with only letters, digits, '_', '-' or '.' (max 64 chars)."))
     if len(set(names)) != len(names):
-        findings.append(Finding("error", "spec", "Duplicate tool names."))
+        findings.append(Finding("error", "spec", "Duplicate tool names.",
+                                code="spec.duplicate-tool-names", points=2,
+                                fix="Make tool names unique."))
         spec -= 2
     normalized = [re.sub(r"[^a-z0-9]", "", name.lower()) for name in names]
     confusable = sorted({x for x in normalized if normalized.count(x) > 1})
     exact_dupes = len(set(names)) != len(names)
     if confusable and not exact_dupes:
         findings.append(Finding("warning", "spec",
-                                "Tool names that differ only by case/punctuation confuse agents and clients."))
+                                "Tool names that differ only by case/punctuation confuse agents and clients.",
+                                code="spec.confusable-tool-names", points=1,
+                                fix="Rename tools that differ only by case or punctuation."))
         spec -= 1
     spec += 5 * naming_ok / n
     for err in info.errors:
-        findings.append(Finding("warning", "spec", f"List call failed: {err}"))
+        findings.append(Finding("warning", "spec", f"List call failed: {err}",
+                                code="spec.list-failed", points=1,
+                                fix="Make tools/list, prompts/list and resources/list succeed (empty lists are fine)."))
         spec -= 1
     spec = max(min(spec, 15.0), 0.0)
 

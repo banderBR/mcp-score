@@ -44,6 +44,18 @@ def render_html(report: Report, generated: str = "") -> str:
     findings_html = ("\n".join(findings) if findings
                      else '<li class="finding info">No findings.</li>')
 
+    fix_items = []
+    for g in report.suggestions():
+        if g["points"] <= 0:
+            continue
+        fix_items.append(
+            f'<li class="finding"><strong>+~{g["points"]:g} pts</strong> '
+            f'({g["count"]} finding(s)): {_esc(g["fix"])}</li>')
+    fixes_html = ""
+    if fix_items:
+        fixes_html = ("  <h2>How to raise the score</h2>\n  <ul>\n"
+                      + "\n".join(fix_items) + "\n  </ul>\n")
+
     generated_line = f"Generated {_esc(generated)} · " if generated else ""
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -91,6 +103,7 @@ def render_html(report: Report, generated: str = "") -> str:
   <ul>
 {findings_html}
   </ul>
+{fixes_html}
   <footer>{generated_line}Audited with
   <a href="https://github.com/banderBR/mcp-score">MCP Score</a> — scores grade
   documentation, schema quality, security annotations, and spec compliance.
