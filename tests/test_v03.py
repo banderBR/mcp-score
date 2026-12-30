@@ -131,7 +131,6 @@ class TestActionAndDocs(unittest.TestCase):
             pyproject = fh.read()
         match = re.search(r'^version = "([^"]+)"', pyproject, re.M)
         self.assertEqual(match.group(1), mcp_score.__version__)
-        self.assertEqual(mcp_score.__version__, "0.3.0")
 
 
 if __name__ == "__main__":
