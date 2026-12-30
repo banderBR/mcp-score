@@ -26,6 +26,22 @@ inputs:
     description: "Post the Markdown report as a PR comment (true/false)"
     required: false
     default: "false"
+  baseline-path:
+    description: "Saved 'check --json' report to diff against (regression gate)"
+    required: false
+    default: ""
+  max-drop:
+    description: "With baseline-path: fail if the score dropped by more than this many points"
+    required: false
+    default: "0"
+  badge-endpoint-path:
+    description: "If set, write a shields.io endpoint JSON badge to this path"
+    required: false
+    default: ""
+  history-path:
+    description: "If set, append this score to a history JSON file at this path"
+    required: false
+    default: ""
   github-token:
     description: "Token used for the PR comment"
     required: false
@@ -58,12 +74,18 @@ runs:
         INPUT_URL: ${{ inputs.url }}
         INPUT_MIN_SCORE: ${{ inputs.min-score }}
         INPUT_BADGE_PATH: ${{ inputs.badge-path }}
+        INPUT_BASELINE_PATH: ${{ inputs.baseline-path }}
+        INPUT_MAX_DROP: ${{ inputs.max-drop }}
+        INPUT_BADGE_ENDPOINT_PATH: ${{ inputs.badge-endpoint-path }}
+        INPUT_HISTORY_PATH: ${{ inputs.history-path }}
       run: |
         set -euo pipefail
         args=()
         if [ -n "$INPUT_COMMAND" ]; then args+=(--command "$INPUT_COMMAND"); fi
         if [ -n "$INPUT_URL" ]; then args+=(--url "$INPUT_URL"); fi
-        mcp-score check "${args[@]}" --json > mcp-score-report.json
+        history_args=()
+        if [ -n "$INPUT_HISTORY_PATH" ]; then history_args+=(--history "$INPUT_HISTORY_PATH"); fi
+        mcp-score check "${args[@]}" "${history_args[@]}" --json > mcp-score-report.json
         mcp-score check "${args[@]}" --markdown > mcp-score-report.md
         mcp-score check "${args[@]}"
         score=$(python -c "import json;print(json.load(open('mcp-score-report.json'))['score'])")
@@ -71,8 +93,19 @@ runs:
         echo "score=$score" >> "$GITHUB_OUTPUT"
         echo "grade=$grade" >> "$GITHUB_OUTPUT"
         cat mcp-score-report.md >> "$GITHUB_STEP_SUMMARY"
+        if [ -n "$INPUT_BASELINE_PATH" ]; then
+          mcp-score diff "$INPUT_BASELINE_PATH" mcp-score-report.json --markdown > mcp-score-diff.md
+          cat mcp-score-diff.md >> "$GITHUB_STEP_SUMMARY"
+          cat mcp-score-diff.md >> mcp-score-report.md
+        fi
         if [ -n "$INPUT_BADGE_PATH" ]; then
-          mcp-score badge "${args[@]}" --output "$INPUT_BADGE_PATH"
+          mcp-score badge --from-report mcp-score-report.json --output "$INPUT_BADGE_PATH"
+        fi
+        if [ -n "$INPUT_BADGE_ENDPOINT_PATH" ]; then
+          mcp-score badge --from-report mcp-score-report.json --format endpoint --output "$INPUT_BADGE_ENDPOINT_PATH"
+        fi
+        if [ -n "$INPUT_BASELINE_PATH" ]; then
+          mcp-score diff "$INPUT_BASELINE_PATH" mcp-score-report.json --max-drop "$INPUT_MAX_DROP"
         fi
         if [ "$score" -lt "$INPUT_MIN_SCORE" ]; then
           echo "::error::MCP Score $score is below the required minimum $INPUT_MIN_SCORE"

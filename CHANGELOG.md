@@ -1,6 +1,49 @@
 # Changelog
 
-## 0.5.0 — Unreleased
+## 0.6.0 — Unreleased
+
+- `mcp-score diff`: compare two scores — two saved `check --json` reports,
+  or a committed baseline vs a live audit — with per-category deltas,
+  tool/context-cost changes, and findings added/resolved. `--max-drop`
+  turns it into a CI regression gate (exit 2), `--markdown` makes a PR
+  comment, `--json` feeds tooling. Copy-ready workflow in
+  `examples/pr-score-diff-workflow.yml`; the GitHub Action gains
+  `baseline-path`/`max-drop` inputs.
+- Score history: `check --history scores.json` appends each audit and
+  prints the trend vs the previous run; `mcp-score history scores.json`
+  shows a sparkline and dated runs per server. Action input
+  `history-path`.
+- Live badge: `badge --format endpoint` emits the shields.io endpoint
+  JSON schema, so the README badge updates whenever CI regenerates the
+  JSON. `badge --from-report report.json` builds either badge from a
+  saved report without re-auditing. Action input `badge-endpoint-path`.
+- New security checks: misleading `openWorldHint: false` /
+  `destructiveHint: false` annotations, unconstrained command/SQL string
+  parameters (warning), unconstrained URL/host parameters (SSRF surface),
+  credential parameters not marked `format: password`, annotation
+  coverage stats in every report, undocumented prompts/resources, and a
+  context-cost warning past ~8000 tokens. Parameter-name matching is
+  word-based, so `page_token` is not mistaken for a credential.
+- MCP-server mode gains a third tool, `compare_scores` (before/after tool
+  lists → deltas), alongside `score_server` and `score_tools`. MCP Score
+  still scores itself 100/100 (A).
+- `check --env KEY=VALUE` (repeatable) and leaderboard entries `env` /
+  `note` fields, so servers that need placeholder credentials to start
+  can be audited and disclosed as such.
+- Docs: `docs/scoring.md` (exact rubric), `docs/ci.md` (gate/diff/
+  history/Action recipes), `docs/badge.md` (SVG + live endpoint).
+- Leaderboard expanded from 14 to 39 servers audited live on 2026-12-30
+  (37 scored): AntV Chart joins sequential-thinking in the A band
+  (90 vs 91), DBHub 86/B, Exa and Figma Context 84/B, Wikipedia 87/B;
+  Playwright 69/D, Chrome DevTools 65/D, Desktop Commander 58/D,
+  Kubernetes 57/D, Notion (legacy local) 53/F, Redis 47/F, MySQL 44/F
+  (0 tools listed without a database). Brave Search (needs API key) and
+  Chroma (startup crash) are listed as failures with their real errors.
+  Placeholder-credential audits are disclosed in the table notes.
+  Scores for previously listed servers moved slightly under the new
+  security rules (e.g. everything 74 → 69, git 73 → 71).
+
+## 0.5.0 — 2026-12-30
 
 - `mcp-score check --fix`: ranked list of fixes, most points first, so
   server authors know exactly what to change to raise their score.

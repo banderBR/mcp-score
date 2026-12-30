@@ -46,6 +46,14 @@ mcp-score check --command "python -m my_server" --html report.html
 # Ranked fixes: what to change first to raise the score
 mcp-score check --command "python -m my_server" --fix
 
+# Catch regressions: diff against a committed baseline report
+mcp-score check --command "python -m my_server" --json > baseline.json
+mcp-score diff baseline.json --command "python -m my_server" --max-drop 0
+
+# Record every audit and watch the trend
+mcp-score check --command "python -m my_server" --history scores.json
+mcp-score history scores.json
+
 # Generate a badge for your README
 mcp-score badge --command "python -m my_server" --output mcp-score-badge.svg
 ```
@@ -87,11 +95,13 @@ leaderboard live in [`examples/`](examples/).
 |---|---:|---|
 | Documentation | 30 | Server instructions, a description on every tool, descriptions long enough to say what/when/side-effects, documented parameters, no copy-pasted or bloated descriptions |
 | Schema quality | 25 | Typed parameters, constraints (`enum`, `minimum`, `pattern`, `default`, …), `required` lists that name real parameters, array `items` schemas, tool annotations, `outputSchema` |
-| Security | 30 | Dangerous capabilities (command execution, file deletion/writing, network, credentials, DB mutation), whether they are annotated so clients can gate them, misleading or contradictory annotations, instruction-steering language in descriptions (prompt injection), invisible/bidi characters hiding instructions, credential-shaped schema defaults, unconstrained path/command parameters |
+| Security | 30 | Dangerous capabilities (command execution, file deletion/writing, network, credentials, DB mutation), whether they are annotated so clients can gate them, misleading annotations (`readOnlyHint`/`openWorldHint`/`destructiveHint` that contradict the tool's own text), contradictory annotations, instruction-steering language in descriptions (prompt injection), invisible/bidi characters hiding instructions, credential-shaped schema defaults, unconstrained command/SQL, URL/host (SSRF), and path parameters, credential parameters not marked `format: password` |
 | Spec compliance | 15 | Known protocol version, server name/version, sane unique tool names (including names that differ only by case/punctuation), list calls that actually work |
 
 It also estimates the **context cost** of your tool list in tokens — the tax
-every agent pays on every request just to see your tools.
+every agent pays on every request just to see your tools — and reports
+**annotation coverage**: how many tools clients can actually gate.
+Full rubric with exact points: [`docs/scoring.md`](docs/scoring.md).
 
 Grades: **A** ≥ 90 · **B** ≥ 80 · **C** ≥ 70 · **D** ≥ 55 · **F** < 55.
 
@@ -142,6 +152,8 @@ Tools exposed:
   the full score, categories, and findings as structured content.
 - **`score_tools`** — audit a tool list you already have as JSON; nothing is
   started and no network is used.
+- **`compare_scores`** — score two tool lists (before/after a change) and
+  return the delta per category plus findings added/resolved.
 
 Note that `score_server` starts the command it is given, exactly like the
 CLI — only point it at servers you trust enough to run. (For the record:
@@ -175,10 +187,15 @@ jobs:
           comment: "true"
 ```
 
-Inputs: `command` or `url`, `min-score`, `badge-path`, `comment`.
-Outputs: `score`, `grade`. The Markdown report is also written to the job
-summary. The Action installs MCP Score from its own checkout, so it works
-whether or not the PyPI release has landed.
+Inputs: `command` or `url`, `min-score`, `badge-path`,
+`badge-endpoint-path`, `comment`, `baseline-path` + `max-drop`
+(regression diff gate), `history-path`.
+Outputs: `score`, `grade`. The Markdown report (and diff, with a baseline)
+is also written to the job summary. The Action installs MCP Score from its
+own checkout, so it works whether or not the PyPI release has landed.
+CI recipes — gate, diff, history, Action: [`docs/ci.md`](docs/ci.md);
+PR-comment diff workflow:
+[`examples/pr-score-diff-workflow.yml`](examples/pr-score-diff-workflow.yml).
 
 ## Badge
 
@@ -196,31 +213,52 @@ Regenerate it in CI with the Action's `badge-path` input so it never goes
 stale. A badge tells users your server was audited — and what it scored —
 before they install it.
 
+Prefer a live-updating badge? Emit the shields.io endpoint JSON instead
+and commit that; the badge refreshes whenever CI regenerates the JSON:
+
+```bash
+mcp-score badge --command "python -m my_server" --format endpoint \
+  --output mcp-score-badge.json
+# README: https://img.shields.io/endpoint?url=<url-encoded-json-url>
+```
+
+Either badge can also be built from a saved report without re-auditing:
+`mcp-score badge --from-report report.json`. Details:
+[`docs/badge.md`](docs/badge.md).
+
 ## Scored servers
 
-We audited 14 popular MCP servers live on 2026-12-30 — reproduce it
+We audited 39 popular MCP servers live on 2026-12-30 (37 scored; 2 could
+not be audited and are listed with their real errors) — reproduce it
 yourself with the entries file in [`examples/`](examples/):
 
 | Server | Score | Grade |
 |---|---:|:---:|
 | sequential-thinking (official) | 91/100 | A |
+| antv-chart | 90/100 | A |
 | memory (official) | 89/100 | B |
 | time (official) | 89/100 | B |
 | fetch (official) | 87/100 | B |
+| wikipedia | 87/100 | B |
+| dbhub (Bytebase) | 86/100 | B |
+| exa | 84/100 | B |
+| figma-context (Framelink) | 84/100 | B |
 | filesystem (official) | 81/100 | B |
-| everything (official) | 74/100 | C |
-| context7 (Upstash) | 73/100 | C |
-| git (official) | 73/100 | C |
-| puppeteer (official) | 73/100 | C |
-| playwright (Microsoft) | 69/100 | D |
-| chrome-devtools (Google) | 66/100 | D |
-| postgres (official) | 66/100 | D |
-| github (official) | 46/100 | F |
+| youtube-transcript | 81/100 | B |
+| tavily | 81/100 | B |
 
-Brave Search could not be audited without an API key and is listed as
-such in the full table — failures are shown, never given invented scores.
+The full table has all 37 — including Playwright (Microsoft) at 69/D,
+Chrome DevTools (Google) at 65/D, Firecrawl at 65/D with a ~14k-token
+tool list, Desktop Commander at 58/D, Notion's legacy local server at
+53/F, Redis (official) at 47/F, the archived GitHub server at 46/F, and
+MySQL at 44/F (it listed 0 tools without a reachable database). Brave
+Search needs an API key and Chroma crashed on startup in our audit
+environment; both are shown as failures, never given invented scores.
+Servers that need a credential just to start were audited with
+placeholder credentials and are disclosed as such — tools are listed,
+never invoked.
 
-Full table with category breakdowns and context costs:
+Full table with category breakdowns, context costs, and notes:
 [`examples/LEADERBOARD.md`](examples/LEADERBOARD.md). Want your server
 scored and listed? Open an issue with its install command.
 
@@ -244,7 +282,10 @@ consciously accepted.
 Score a list of servers and render a ranked Markdown table:
 
 ```bash
-# Live audits from an entries file: [{"name": "...", "command": "..."}, {"name": "...", "url": "..."}]
+# Live audits from an entries file:
+#   [{"name": "...", "command": "...", "homepage": "...",
+#     "env": {"TOKEN": "placeholder"}, "note": "disclosed in the table"},
+#    {"name": "...", "url": "..."}]
 mcp-score leaderboard --entries examples/leaderboard-entries.json --output LEADERBOARD.md
 
 # Or rank saved reports without re-auditing
@@ -252,12 +293,16 @@ mcp-score leaderboard --reports-dir examples --output examples/LEADERBOARD.md
 ```
 
 Servers that fail to answer are listed with their error — never dropped,
-never given an invented score.
+never given an invented score. Entry `env` values are passed to the
+server process (placeholder credentials for servers that need one just to
+start), and `note` is rendered under the table so the audit conditions
+stay disclosed. Our own 39-server table is in
+[`examples/LEADERBOARD.md`](examples/LEADERBOARD.md).
 
 ## Library use
 
 ```python
-from mcp_score import fetch_server_info, check_server
+from mcp_score import fetch_server_info, check_server, compare_reports
 
 info = fetch_server_info(command=["python", "-m", "my_server"])
 report = check_server(info)
@@ -265,6 +310,9 @@ print(report.score, report.grade)
 print(report.to_dict())          # JSON-ready
 for f in report.findings:
     print(f.severity, f.tool, f.message)
+
+diff = compare_reports(baseline_dict, report.to_dict())
+print(diff["scoreDelta"], diff["findingsAdded"])
 ```
 
 ## FAQ
