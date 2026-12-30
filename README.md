@@ -34,6 +34,9 @@ mcp-score badge --command "python -m my_server" --output mcp-score-badge.svg
 
 No install? `pipx run mcp-score check --command "..."` works too.
 
+> PyPI release is in progress. Until it lands, install from GitHub:
+> `pip install git+https://github.com/banderBR/mcp-score`
+
 ## Example report
 
 Real output from auditing the official filesystem server
@@ -67,13 +70,64 @@ The official memory server scores **89/100 (B)**. Full reports live in
 |---|---:|---|
 | Documentation | 30 | Server instructions, a description on every tool, descriptions long enough to say what/when/side-effects, documented parameters |
 | Schema quality | 25 | Typed parameters, constraints (`enum`, `minimum`, `pattern`, `default`, …), `required` lists, tool annotations, `outputSchema` |
-| Security | 30 | Dangerous capabilities (command execution, file deletion/writing, network, credentials, DB mutation), whether they are annotated so clients can gate them, misleading `readOnlyHint`, instruction-steering language in descriptions (prompt injection), unconstrained path/command parameters |
-| Spec compliance | 15 | Known protocol version, server name/version, sane unique tool names, list calls that actually work |
+| Security | 30 | Dangerous capabilities (command execution, file deletion/writing, network, credentials, DB mutation), whether they are annotated so clients can gate them, misleading or contradictory annotations, instruction-steering language in descriptions (prompt injection), invisible/bidi characters hiding instructions, credential-shaped schema defaults, unconstrained path/command parameters |
+| Spec compliance | 15 | Known protocol version, server name/version, sane unique tool names (including names that differ only by case/punctuation), list calls that actually work |
 
 It also estimates the **context cost** of your tool list in tokens — the tax every
 agent pays on every request just to see your tools.
 
 Grades: **A** ≥ 90 · **B** ≥ 80 · **C** ≥ 70 · **D** ≥ 55 · **F** < 55.
+
+## Use it inside your agent (MCP-server mode)
+
+MCP Score is itself an MCP server, so your agent can audit other servers
+without leaving the chat:
+
+```bash
+mcp-score serve
+```
+
+Add it to any MCP client config:
+
+```json
+{
+  "mcpServers": {
+    "mcp-score": {
+      "command": "mcp-score",
+      "args": ["serve"]
+    }
+  }
+}
+```
+
+Or without installing first: `"command": "pipx", "args": ["run", "mcp-score", "serve"]`.
+
+Tools exposed:
+
+- **`score_server`** — audit a server by stdio `command` or HTTP `url`; returns the
+  full score, categories, and findings as structured content.
+- **`score_tools`** — audit a tool list you already have as JSON; nothing is
+  started and no network is used.
+
+Auditing never invokes the audited server's tools. Note that `score_server`
+starts the command it is given, exactly like the CLI — only point it at
+servers you trust enough to run. (For the record: MCP Score scores itself
+**100/100, grade A**.)
+
+## Leaderboard
+
+Score a list of servers and render a ranked Markdown table:
+
+```bash
+# Live audits from an entries file: [{"name": "...", "command": "..."}, {"name": "...", "url": "..."}]
+mcp-score leaderboard --entries examples/leaderboard-entries.json --output LEADERBOARD.md
+
+# Or rank saved reports without re-auditing
+mcp-score leaderboard --reports-dir examples --output examples/LEADERBOARD.md
+```
+
+Servers that fail to answer are listed with their error — never dropped,
+never given an invented score.
 
 ## GitHub Action
 
