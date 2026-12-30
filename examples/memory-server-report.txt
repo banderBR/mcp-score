@@ -1,0 +1,14 @@
+MCP Score — memory-server 2.2.4
+transport: stdio · protocol: 2025-03-26 · tools: 9 · prompts: 0 · resources: 1
+estimated context cost of tool list: ~1322 tokens
+
+Documentation      ████████████████░░░░ 24/30
+Schema quality     █████████████████░░░ 21.1/25
+Security           ███████████████████░ 28.5/30
+Spec compliance    ████████████████████ 15/15
+
+SCORE  89/100  (grade B)
+
+Findings:
+  ⚠ warning: No server instructions provided in initialize response.
+  … 4 info finding(s) hidden; run with --verbose to see all.

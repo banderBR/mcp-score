@@ -1,0 +1,14 @@
+MCP Score — secure-filesystem-server 2.6.0
+transport: stdio · protocol: 2025-03-26 · tools: 18 · prompts: 0 · resources: 0
+estimated context cost of tool list: ~3188 tokens
+
+Documentation      ████████████████░░░░ 24/30
+Schema quality     █████████████████░░░ 21.2/25
+Security           ██████████████░░░░░░ 21/30
+Spec compliance    ████████████████████ 15/15
+
+SCORE  81/100  (grade B)
+
+Findings:
+  ⚠ warning: No server instructions provided in initialize response.
+  … 18 info finding(s) hidden; run with --verbose to see all.

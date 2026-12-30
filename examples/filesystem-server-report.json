@@ -1,0 +1,154 @@
+{
+  "server": {
+    "name": "secure-filesystem-server",
+    "version": "2.6.0",
+    "transport": "stdio",
+    "protocolVersion": "2025-03-26"
+  },
+  "counts": {
+    "tools": 18,
+    "prompts": 0,
+    "resources": 0
+  },
+  "score": 81,
+  "grade": "B",
+  "tokenEstimate": 3188,
+  "categories": [
+    {
+      "name": "Documentation",
+      "earned": 24.0,
+      "possible": 30
+    },
+    {
+      "name": "Schema quality",
+      "earned": 21.2,
+      "possible": 25
+    },
+    {
+      "name": "Security",
+      "earned": 21.0,
+      "possible": 30
+    },
+    {
+      "name": "Spec compliance",
+      "earned": 15.0,
+      "possible": 15
+    }
+  ],
+  "findings": [
+    {
+      "severity": "warning",
+      "category": "documentation",
+      "tool": "",
+      "message": "No server instructions provided in initialize response."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "read_file",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "read_text_file",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "read_media_file",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "write_file",
+      "message": "Capability: file writing (annotated, so clients can gate it)."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "write_file",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "append_file",
+      "message": "Capability: file writing (annotated, so clients can gate it)."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "append_file",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "edit_file",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "create_directory",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "list_directory",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "list_directory_with_sizes",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "directory_tree",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "delete_file",
+      "message": "Capability: file deletion (annotated, so clients can gate it)."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "delete_file",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "delete_directory",
+      "message": "Capability: file deletion (annotated, so clients can gate it)."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "delete_directory",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "search_files",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    },
+    {
+      "severity": "info",
+      "category": "security",
+      "tool": "get_file_info",
+      "message": "Parameter 'path' is an unconstrained string; validate paths/commands server-side."
+    }
+  ]
+}
