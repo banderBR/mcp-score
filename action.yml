@@ -1,0 +1,85 @@
+name: "MCP Score"
+description: "Audit an MCP server for quality and security, score it out of 100, and gate CI on the result."
+author: "Bandar Alsharif"
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  command:
+    description: "stdio command that starts your MCP server, e.g. 'node dist/index.js' or 'python -m my_server'"
+    required: false
+    default: ""
+  url:
+    description: "Streamable HTTP endpoint of a running MCP server"
+    required: false
+    default: ""
+  min-score:
+    description: "Fail the job if the score is below this threshold (0-100)"
+    required: false
+    default: "0"
+  badge-path:
+    description: "If set, write an SVG badge to this path"
+    required: false
+    default: ""
+  comment:
+    description: "Post the Markdown report as a PR comment (true/false)"
+    required: false
+    default: "false"
+  github-token:
+    description: "Token used for the PR comment"
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  score:
+    description: "The server's score out of 100"
+    value: ${{ steps.check.outputs.score }}
+  grade:
+    description: "Letter grade A-F"
+    value: ${{ steps.check.outputs.grade }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install mcp-score
+      shell: bash
+      run: pip install --quiet mcp-score
+    - name: Run MCP Score
+      id: check
+      shell: bash
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_MIN_SCORE: ${{ inputs.min-score }}
+        INPUT_BADGE_PATH: ${{ inputs.badge-path }}
+      run: |
+        set -euo pipefail
+        args=()
+        if [ -n "$INPUT_COMMAND" ]; then args+=(--command "$INPUT_COMMAND"); fi
+        if [ -n "$INPUT_URL" ]; then args+=(--url "$INPUT_URL"); fi
+        mcp-score check "${args[@]}" --json > mcp-score-report.json
+        mcp-score check "${args[@]}" --markdown > mcp-score-report.md
+        mcp-score check "${args[@]}"
+        score=$(python -c "import json;print(json.load(open('mcp-score-report.json'))['score'])")
+        grade=$(python -c "import json;print(json.load(open('mcp-score-report.json'))['grade'])")
+        echo "score=$score" >> "$GITHUB_OUTPUT"
+        echo "grade=$grade" >> "$GITHUB_OUTPUT"
+        cat mcp-score-report.md >> "$GITHUB_STEP_SUMMARY"
+        if [ -n "$INPUT_BADGE_PATH" ]; then
+          mcp-score badge "${args[@]}" --output "$INPUT_BADGE_PATH"
+        fi
+        if [ "$score" -lt "$INPUT_MIN_SCORE" ]; then
+          echo "::error::MCP Score $score is below the required minimum $INPUT_MIN_SCORE"
+          exit 1
+        fi
+    - name: Comment on PR
+      if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: gh pr comment "${{ github.event.pull_request.number }}" --body-file mcp-score-report.md
