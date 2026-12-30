@@ -1,8 +1,9 @@
-"""Command-line interface: mcp-score check / badge."""
+"""Command-line interface: mcp-score check / badge / serve / leaderboard."""
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import shlex
 import sys
@@ -11,6 +12,8 @@ from . import __version__
 from .badge import badge_svg
 from .checker import Report, check_server
 from .client import MCPClientError, fetch_server_info
+from .leaderboard import load_entries, render_leaderboard, rows_from_reports, score_entries
+from .server import serve as serve_mcp
 
 SEVERITY_ICON = {"error": "✗", "warning": "⚠", "info": "·"}
 
@@ -105,7 +108,44 @@ def main(argv: list[str] | None = None) -> int:
     badge.add_argument("--output", default="mcp-score-badge.svg", help="badge file to write")
     badge.add_argument("--label", default="MCP Score", help="badge label")
 
+    sub.add_parser("serve", help="run MCP Score itself as an MCP server over stdio "
+                                  "(tools: score_server, score_tools)")
+
+    board = sub.add_parser("leaderboard", help="score many servers and render a ranked Markdown table")
+    board.add_argument("--entries", help="JSON file: list of {name, command|url, homepage?}")
+    board.add_argument("--reports-dir", help="directory of saved 'check --json' reports instead of live audits")
+    board.add_argument("--output", help="write Markdown here instead of stdout")
+    board.add_argument("--title", default="MCP Score leaderboard", help="table title")
+    board.add_argument("--timeout", type=float, default=30.0, help="seconds per request (default 30)")
+
     args = parser.parse_args(argv)
+
+    if args.subcommand == "serve":
+        return serve_mcp()
+
+    if args.subcommand == "leaderboard":
+        if bool(args.entries) == bool(args.reports_dir):
+            print("error: provide exactly one of --entries or --reports-dir", file=sys.stderr)
+            return 1
+        try:
+            if args.entries:
+                rows = score_entries(load_entries(args.entries), timeout=args.timeout)
+            else:
+                rows = rows_from_reports(args.reports_dir)
+        except (OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        markdown = render_leaderboard(
+            rows, title=args.title,
+            generated=datetime.date.today().isoformat())
+        if args.output:
+            with open(args.output, "w", encoding="utf-8") as fh:
+                fh.write(markdown)
+            scored = sum(1 for r in rows if r.score is not None)
+            print(f"{scored}/{len(rows)} servers scored → {args.output}")
+        else:
+            print(markdown)
+        return 0
     try:
         info = _fetch(args)
     except MCPClientError as exc:

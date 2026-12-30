@@ -38,6 +38,19 @@ INJECTION_PATTERNS = [
 
 GENERIC_NAMES = {"tool", "run", "execute", "do", "action", "fn", "func", "handler", "main", "process"}
 
+# Credential-shaped literal values baked into a schema default/example.
+SECRET_VALUE_PATTERNS = [
+    re.compile(r"\bsk-(ant-|proj-)?[A-Za-z0-9_\-]{16,}"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{10,}"),
+    re.compile(r"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+]
+
+# Invisible/bidi characters that can smuggle hidden instructions into text
+# the model reads but a human reviewing the tool list cannot see.
+HIDDEN_CHARS = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+
 
 @dataclass
 class Finding:
@@ -209,11 +222,22 @@ def check_server(info: ServerInfo) -> Report:
             props_constrained = sum(
                 1 for p in props.values() if isinstance(p, dict) and any(
                     k in p for k in ("enum", "minimum", "maximum", "minLength", "maxLength",
-                                     "pattern", "format", "default", "examples")))
+                                     "minItems", "maxItems", "pattern", "format",
+                                     "default", "examples")))
             constrained += props_constrained / len(props)
             if "required" not in schema and len(props) > 1:
                 findings.append(Finding("info", "schema",
                                         "No 'required' list; agents must guess which parameters are mandatory.", name))
+            unknown_required = [r for r in (schema.get("required") or []) if r not in props]
+            if unknown_required:
+                schema_score -= 1
+                findings.append(Finding("error", "schema",
+                                        f"'required' lists unknown parameter(s): {', '.join(map(str, unknown_required))}.",
+                                        name))
+            if props and schema.get("additionalProperties") is not False:
+                findings.append(Finding("info", "schema",
+                                        "inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently.",
+                                        name))
         annotations = tool.get("annotations") or {}
         if any(k in annotations for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")):
             annotated += 1
@@ -226,6 +250,7 @@ def check_server(info: ServerInfo) -> Report:
     schema_score += 5 * constrained / n
     schema_score += 7 * annotated / n
     schema_score += 3 * output_schema / n
+    schema_score = max(min(schema_score, 25.0), 0.0)
 
     # ---- Security (30) ------------------------------------------------------
     security = 30.0
@@ -249,7 +274,26 @@ def check_server(info: ServerInfo) -> Report:
                     security -= 2.5
                     findings.append(Finding("warning", "security",
                                             f"Capability: {label} with no annotations; clients cannot gate it.", name))
+        if read_only and destructive:
+            security -= 2
+            findings.append(Finding("error", "security",
+                                    "Contradictory annotations: readOnlyHint and destructiveHint are both true.", name))
         desc = str(tool.get("description", "") or "")
+        if HIDDEN_CHARS.search(name + desc):
+            security -= 3
+            findings.append(Finding("error", "security",
+                                    "Tool name/description contains invisible or bidi control characters (possible hidden instructions).", name))
+        schema_props = (tool.get("inputSchema") or {}).get("properties") or {}
+        for prop_name, prop in schema_props.items():
+            if not isinstance(prop, dict):
+                continue
+            values = [prop.get("default")] + list(prop.get("examples") or [])
+            for value in values:
+                if isinstance(value, str) and any(p.search(value) for p in SECRET_VALUE_PATTERNS):
+                    security -= 3
+                    findings.append(Finding("error", "security",
+                                            f"Parameter '{prop_name}' has a credential-shaped default/example value; never ship real secrets in a schema.", name))
+                    break
         for pattern in INJECTION_PATTERNS:
             if pattern.search(desc):
                 security -= 5
@@ -297,6 +341,13 @@ def check_server(info: ServerInfo) -> Report:
     if len(set(names)) != len(names):
         findings.append(Finding("error", "spec", "Duplicate tool names."))
         spec -= 2
+    normalized = [re.sub(r"[^a-z0-9]", "", name.lower()) for name in names]
+    confusable = sorted({x for x in normalized if normalized.count(x) > 1})
+    exact_dupes = len(set(names)) != len(names)
+    if confusable and not exact_dupes:
+        findings.append(Finding("warning", "spec",
+                                "Tool names that differ only by case/punctuation confuse agents and clients."))
+        spec -= 1
     spec += 5 * naming_ok / n
     for err in info.errors:
         findings.append(Finding("warning", "spec", f"List call failed: {err}"))
