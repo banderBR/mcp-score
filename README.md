@@ -40,6 +40,9 @@ mcp-score check --url https://example.com/mcp
 mcp-score check --command "python -m my_server" --json
 mcp-score check --command "python -m my_server" --min-score 80   # exit 2 below 80
 
+# Shareable standalone HTML report (no external assets)
+mcp-score check --command "python -m my_server" --html report.html
+
 # Generate a badge for your README
 mcp-score badge --command "python -m my_server" --output mcp-score-badge.svg
 ```
@@ -189,6 +192,25 @@ Commit the SVG and reference it from your README:
 Regenerate it in CI with the Action's `badge-path` input so it never goes
 stale. A badge tells users your server was audited — and what it scored —
 before they install it.
+
+## Scored servers
+
+We audited the official MCP servers live on 2026-12-30 — reproduce it
+yourself with the entries file in [`examples/`](examples/):
+
+| Server | Score | Grade |
+|---|---:|:---:|
+| sequential-thinking (official) | 91/100 | A |
+| memory (official) | 89/100 | B |
+| time (official) | 89/100 | B |
+| fetch (official) | 87/100 | B |
+| filesystem (official) | 81/100 | B |
+| everything (official) | 74/100 | C |
+| git (official) | 73/100 | C |
+
+Full table with category breakdowns and context costs:
+[`examples/LEADERBOARD.md`](examples/LEADERBOARD.md). Want your server
+scored and listed? Open an issue with its install command.
 
 ## Leaderboard
 

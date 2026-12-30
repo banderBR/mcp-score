@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.3.0 — Unreleased
+## 0.4.0 — Unreleased
+
+- `mcp-score check --html report.html`: standalone HTML report page —
+  inline CSS, no scripts, no external assets, all server-supplied text
+  escaped. Made to be shared, emailed, or committed as-is.
+- Real leaderboard: audited 7 official MCP servers live on 2026-12-30
+  (sequential-thinking 91/A down to git 73/C). Results in
+  `examples/LEADERBOARD.md`, entries in `examples/leaderboard-entries.json`
+  so anyone can reproduce them.
+
+## 0.3.0 — 2026-12-30
 
 - `server.json` manifest for the official MCP Registry
   (`io.github.banderBR/mcp-score`, PyPI package, `serve` argument), plus the
