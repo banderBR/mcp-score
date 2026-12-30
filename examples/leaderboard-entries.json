@@ -1,1 +1,9 @@
-[{"command":"npx -y @modelcontextprotocol/server-filesystem /tmp","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem","name":"filesystem (official)"},{"command":"npx -y @modelcontextprotocol/server-memory","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/memory","name":"memory (official)"},{"command":"npx -y @modelcontextprotocol/server-sequential-thinking","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking","name":"sequential-thinking (official)"},{"command":"npx -y @modelcontextprotocol/server-everything","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/everything","name":"everything (official)"}]
+[
+ {"name":"filesystem (official)","command":"npx -y @modelcontextprotocol/server-filesystem /tmp","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem"},
+ {"name":"memory (official)","command":"npx -y @modelcontextprotocol/server-memory","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/memory"},
+ {"name":"sequential-thinking (official)","command":"npx -y @modelcontextprotocol/server-sequential-thinking","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking"},
+ {"name":"everything (official)","command":"npx -y @modelcontextprotocol/server-everything","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/everything"},
+ {"name":"git (official)","command":"uvx mcp-server-git","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/git"},
+ {"name":"fetch (official)","command":"uvx mcp-server-fetch","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/fetch"},
+ {"name":"time (official)","command":"uvx mcp-server-time","homepage":"https://github.com/modelcontextprotocol/servers/tree/main/src/time"}
+]
