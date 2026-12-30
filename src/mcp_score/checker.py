@@ -194,6 +194,26 @@ def check_server(info: ServerInfo) -> Report:
     doc += 12 * described / n
     doc += 6 * well_described / n
     doc += 6 * (params_documented / params_total if params_total else 1.0)
+    # Copy-pasted descriptions: agents cannot tell the tools apart.
+    desc_counts: dict[str, int] = {}
+    for tool in tools:
+        desc = str(tool.get("description", "") or "").strip()
+        if desc:
+            desc_counts[desc] = desc_counts.get(desc, 0) + 1
+            if len(desc) > 1500:
+                findings.append(Finding(
+                    "info", "documentation",
+                    f"Description is {len(desc)} chars; long descriptions tax every "
+                    "request's context. Trim to what/when/side-effects.",
+                    str(tool.get("name", ""))))
+    for desc, count in desc_counts.items():
+        if count > 1:
+            doc -= min(3.0, float(count - 1))
+            findings.append(Finding(
+                "warning", "documentation",
+                f"{count} tools share the identical description; agents cannot "
+                "tell them apart."))
+    doc = max(min(doc, 30.0), 0.0)
 
     # ---- Schema quality (25) ------------------------------------------------
     schema_score = 0.0
@@ -238,6 +258,22 @@ def check_server(info: ServerInfo) -> Report:
                 findings.append(Finding("info", "schema",
                                         "inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently.",
                                         name))
+            for prop_name, prop in props.items():
+                if not isinstance(prop, dict):
+                    continue
+                if prop.get("type") == "array" and "items" not in prop:
+                    schema_score -= 0.5
+                    findings.append(Finding(
+                        "warning", "schema",
+                        f"Parameter '{prop_name}' is an array without an 'items' "
+                        "schema; agents must guess the element type.", name))
+                enum = prop.get("enum")
+                if isinstance(enum, list) and len(enum) != len({repr(v) for v in enum}):
+                    schema_score -= 0.5
+                    findings.append(Finding(
+                        "warning", "schema",
+                        f"Parameter '{prop_name}' has duplicate values in its enum.",
+                        name))
         annotations = tool.get("annotations") or {}
         if any(k in annotations for k in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")):
             annotated += 1

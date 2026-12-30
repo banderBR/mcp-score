@@ -1,6 +1,6 @@
 """MCP Score — quality and security checker for Model Context Protocol servers."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from .checker import check_server, score_report  # noqa: E402,F401
 from .client import MCPClientError, fetch_server_info  # noqa: E402,F401
