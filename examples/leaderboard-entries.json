@@ -50,23 +50,192 @@
   "homepage": "https://github.com/ChromeDevTools/chrome-devtools-mcp"
  },
  {
-  "name": "puppeteer (official)",
+  "name": "puppeteer (official, archived)",
   "command": "npx -y @modelcontextprotocol/server-puppeteer",
   "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/puppeteer"
  },
  {
-  "name": "github (official)",
+  "name": "github (official, archived)",
   "command": "npx -y @modelcontextprotocol/server-github",
   "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/github"
  },
  {
-  "name": "postgres (official)",
+  "name": "postgres (official, archived)",
   "command": "npx -y @modelcontextprotocol/server-postgres postgresql://localhost:5432/db",
   "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/postgres"
  },
  {
-  "name": "brave-search (official)",
+  "name": "brave-search (official, archived)",
   "command": "npx -y @modelcontextprotocol/server-brave-search",
   "homepage": "https://github.com/modelcontextprotocol/servers/tree/main/src/brave-search"
+ },
+ {
+  "name": "desktop-commander",
+  "command": "npx -y @wonderwhy-er/desktop-commander@latest",
+  "homepage": "https://github.com/wonderwhy-er/DesktopCommanderMCP"
+ },
+ {
+  "name": "duckduckgo-search",
+  "command": "uvx duckduckgo-mcp-server",
+  "homepage": "https://github.com/nickclyde/duckduckgo-mcp-server"
+ },
+ {
+  "name": "arxiv",
+  "command": "uvx arxiv-mcp-server",
+  "homepage": "https://github.com/blazickjp/arxiv-mcp-server"
+ },
+ {
+  "name": "excel",
+  "command": "uvx excel-mcp-server stdio --allow-dir /tmp",
+  "homepage": "https://github.com/haris-musa/excel-mcp-server"
+ },
+ {
+  "name": "calculator",
+  "command": "uvx mcp-server-calculator",
+  "homepage": "https://github.com/githejie/mcp-server-calculator"
+ },
+ {
+  "name": "markitdown (Microsoft)",
+  "command": "uvx --prerelease=allow markitdown-mcp==0.0.1a9",
+  "homepage": "https://github.com/microsoft/markitdown",
+  "note": "Pinned prerelease build, as upstream documents for the MCP server."
+ },
+ {
+  "name": "antv-chart",
+  "command": "npx -y @antv/mcp-server-chart",
+  "homepage": "https://github.com/antvis/mcp-server-chart"
+ },
+ {
+  "name": "code-runner",
+  "command": "npx -y mcp-server-code-runner@latest",
+  "homepage": "https://github.com/formulahendry/mcp-server-code-runner"
+ },
+ {
+  "name": "sqlite (official, archived)",
+  "command": "uvx --with \"mcp<2\" mcp-server-sqlite --db-path /tmp/mcp-score-audit.db",
+  "homepage": "https://github.com/modelcontextprotocol/servers-archived",
+  "note": "Pinned mcp<2; the archived server crashes on MCP SDK v2."
+ },
+ {
+  "name": "dbhub (Bytebase)",
+  "command": "npx -y @bytebase/dbhub@latest --transport stdio --dsn sqlite:////tmp/mcp-score-audit.db",
+  "homepage": "https://github.com/bytebase/dbhub"
+ },
+ {
+  "name": "chroma",
+  "command": "uvx chroma-mcp",
+  "homepage": "https://github.com/chroma-core/chroma-mcp",
+  "note": "Crashes on startup in our audit environment (pydantic/mcp SDK ImportError); listed as failed, not scored."
+ },
+ {
+  "name": "wikipedia",
+  "command": "uvx --from wikipedia-mcp-server@latest wikipedia-mcp",
+  "homepage": "https://github.com/progamesigner/wikipedia-mcp"
+ },
+ {
+  "name": "youtube-transcript",
+  "command": "npx -y @kimtaeyoon83/mcp-server-youtube-transcript",
+  "homepage": "https://github.com/kimtaeyoon83/mcp-server-youtube-transcript"
+ },
+ {
+  "name": "tavily",
+  "command": "npx -y tavily-mcp@latest",
+  "homepage": "https://github.com/tavily-ai/tavily-mcp",
+  "note": "Audited in Tavily's documented keyless mode (no API key set)."
+ },
+ {
+  "name": "kubernetes",
+  "command": "npx -y kubernetes-mcp-server@latest",
+  "homepage": "https://github.com/containers/kubernetes-mcp-server",
+  "note": "Placeholder kubeconfig (examples/dummy-kubeconfig.yaml); no cluster contacted, tools listed, never invoked.",
+  "env": {
+   "KUBECONFIG": "examples/dummy-kubeconfig.yaml"
+  }
+ },
+ {
+  "name": "mysql",
+  "command": "npx -y @benborla29/mcp-server-mysql",
+  "homepage": "https://github.com/benborla/mcp-server-mysql",
+  "env": {
+   "MYSQL_HOST": "127.0.0.1",
+   "MYSQL_PORT": "3306",
+   "MYSQL_USER": "root",
+   "MYSQL_PASS": "placeholder",
+   "MYSQL_DB": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked. Listed 0 tools without a reachable database."
+ },
+ {
+  "name": "notion (official, legacy local)",
+  "command": "npx -y @notionhq/notion-mcp-server",
+  "homepage": "https://github.com/makenotion/notion-mcp-server",
+  "env": {
+   "NOTION_TOKEN": "ntn_placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "exa",
+  "command": "npx -y exa-mcp-server",
+  "homepage": "https://github.com/exa-labs/exa-mcp-server",
+  "env": {
+   "EXA_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "supabase",
+  "command": "npx -y @supabase/mcp-server-supabase@latest --read-only --access-token=sbp_placeholder",
+  "homepage": "https://github.com/supabase-community/supabase-mcp",
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "firecrawl",
+  "command": "npx -y firecrawl-mcp",
+  "homepage": "https://github.com/firecrawl/firecrawl-mcp-server",
+  "env": {
+   "FIRECRAWL_API_KEY": "fc-placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "figma-context (Framelink)",
+  "command": "npx -y figma-developer-mcp --figma-api-key=placeholder --stdio",
+  "homepage": "https://github.com/GLips/Figma-Context-MCP",
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "slack (official, archived)",
+  "command": "npx -y @modelcontextprotocol/server-slack",
+  "homepage": "https://github.com/modelcontextprotocol/servers-archived",
+  "env": {
+   "SLACK_BOT_TOKEN": "xoxb-placeholder",
+   "SLACK_TEAM_ID": "T01234567"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "google-maps (official, archived)",
+  "command": "npx -y @modelcontextprotocol/server-google-maps",
+  "homepage": "https://github.com/modelcontextprotocol/servers-archived",
+  "env": {
+   "GOOGLE_MAPS_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "mongodb (official)",
+  "command": "npx -y mongodb-mcp-server@latest --readOnly",
+  "homepage": "https://github.com/mongodb-js/mongodb-mcp-server",
+  "env": {
+   "MDB_MCP_CONNECTION_STRING": "mongodb://localhost:27017/audit"
+  },
+  "note": "Placeholder local connection string; tools were listed, never invoked."
+ },
+ {
+  "name": "redis (official)",
+  "command": "uvx --from redis-mcp-server@latest redis-mcp-server --url redis://localhost:6379/0",
+  "homepage": "https://github.com/redis/mcp-redis",
+  "note": "No Redis running locally; tools were listed, never invoked."
  }
 ]

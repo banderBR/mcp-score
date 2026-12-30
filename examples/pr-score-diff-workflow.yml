@@ -1,0 +1,55 @@
+# Copy this file to .github/workflows/mcp-score-diff.yml in your MCP
+# server's repo. It audits your server on every PR, diffs the score
+# against a committed baseline, comments the delta on the PR, and fails
+# if the score dropped.
+#
+# One-time setup — create and commit the baseline:
+#   pip install git+https://github.com/banderBR/mcp-score
+#   mcp-score check --command "node dist/index.js" --json > mcp-score-baseline.json
+# Re-run that command (and commit) whenever you intentionally improve
+# the score, so the baseline ratchets up.
+name: MCP Score diff
+
+on: [pull_request]
+
+jobs:
+  score-diff:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # Set up whatever runtime your server needs, and build it if required.
+      - uses: actions/setup-node@v4 # remove if your server is not Node
+        with:
+          node-version: "20"
+      # - run: npm ci && npm run build
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install MCP Score
+        run: pip install --quiet git+https://github.com/banderBR/mcp-score
+
+      - name: Audit and diff against baseline
+        id: diff
+        run: |
+          set +e
+          mcp-score diff mcp-score-baseline.json \
+            --command "node dist/index.js" \
+            --markdown --max-drop 0 > mcp-score-diff.md
+          echo "exit-code=$?" >> "$GITHUB_OUTPUT"
+          cat mcp-score-diff.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment the delta on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file mcp-score-diff.md
+
+      - name: Fail on regression
+        if: steps.diff.outputs.exit-code != '0'
+        run: |
+          echo "::error::MCP Score dropped versus mcp-score-baseline.json — see the PR comment."
+          exit 1

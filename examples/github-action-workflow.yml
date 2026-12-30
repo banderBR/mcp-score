@@ -28,3 +28,7 @@ jobs:
           min-score: "80"
           comment: "true"
           # badge-path: "mcp-score-badge.svg"  # regenerate the README badge
+          # badge-endpoint-path: "mcp-score-badge.json"  # live shields.io badge
+          # baseline-path: "mcp-score-baseline.json"  # regression diff gate
+          # max-drop: "0"
+          # history-path: "scores.json"  # append score trend
