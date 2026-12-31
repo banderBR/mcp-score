@@ -117,6 +117,7 @@ class Report:
     # shared reports must not leak full tool descriptions, and the
     # schemaVersion 1 report shape stays unchanged.
     tools_snapshot: list = field(default_factory=list)
+    endpoint_url: str = ""  # discovered MCP endpoint (remote audits)
 
     @property
     def score(self) -> int:
@@ -969,6 +970,7 @@ def check_server(info: ServerInfo) -> Report:
         token_estimate=token_estimate,
         annotation_stats=annotation_stats,
         tools_snapshot=_tools_snapshot(tools),
+        endpoint_url=getattr(info, 'endpoint_url', ''),
     )
     return report
 

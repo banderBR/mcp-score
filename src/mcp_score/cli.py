@@ -46,6 +46,8 @@ def render_text(report: Report, verbose: bool = False) -> str:
         f"tools: {report.tool_count} · prompts: {report.prompt_count} · "
         f"resources: {report.resource_count}"
     )
+    if getattr(report, "endpoint_url", ""):
+        lines.append(f"endpoint: {report.endpoint_url}")
     lines.append(f"estimated context cost of tool list: ~{report.token_estimate} tokens")
     stats = report.annotation_stats
     if stats:
@@ -114,7 +116,7 @@ def render_markdown(report: Report) -> str:
 
 def _add_target_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--command", help='stdio server command, e.g. --command "npx -y @modelcontextprotocol/server-filesystem /tmp"')
-    parser.add_argument("--url", help="Streamable HTTP endpoint, e.g. https://example.com/mcp")
+    parser.add_argument("--url", help="site link or direct MCP endpoint — discovery finds it either way, e.g. https://example.com or https://example.com/mcp")
     parser.add_argument("--header", action="append", default=[],
                         help="extra HTTP header 'Name: value' (repeatable)")
     parser.add_argument("--timeout", type=float, default=30.0, help="seconds per request (default 30)")
@@ -160,7 +162,8 @@ def _fetch(args: argparse.Namespace):
         env[key] = value
     command = shlex.split(args.command) if args.command else None
     return fetch_server_info(command=command, url=args.url, timeout=args.timeout,
-                             headers=headers, env=env or None)
+                             headers=headers, env=env or None,
+                             on_discovery=lambda msg: print(msg, file=sys.stderr))
 
 
 def _write_badge(score: int, grade: str, server_name: str, args) -> int:
@@ -285,7 +288,7 @@ def main(argv: list[str] | None = None) -> int:
                                               "a side-by-side report")
     for side in ("a", "b"):
         compare.add_argument(f"--command-{side}", help=f"stdio command for server {side.upper()}")
-        compare.add_argument(f"--url-{side}", help=f"Streamable HTTP endpoint for server {side.upper()}")
+        compare.add_argument(f"--url-{side}", help=f"site link or direct MCP endpoint for server {side.upper()} (discovery finds it either way)")
         compare.add_argument(f"--header-{side}", action="append", default=[],
                              help=f"extra HTTP header for server {side.upper()} (repeatable)")
         compare.add_argument(f"--bearer-env-{side}", metavar="VAR",

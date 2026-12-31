@@ -2,6 +2,18 @@
 
 ## 0.10.0 — Unreleased
 
+- **Endpoint discovery**: `--url` accepts either the site link or the
+  direct MCP endpoint — we find it either way. If initialize fails at
+  the pasted URL, discovery tries hinted endpoints (page links/meta/
+  JSON-LD, `/.well-known/mcp.json`, `/llms.txt`) and the common paths
+  (`/mcp`, `/sse`, `/mcp/sse`, `/api/mcp`, `/v1/mcp`,
+  `/.well-known/mcp`, plus `/mcp` beside stripped parent paths), same
+  origin only so auth headers never leak. A direct endpoint demanding
+  auth stops discovery with a clear message; total failure lists every
+  endpoint tried. Progress prints to stderr; the report shows the
+  endpoint that answered. Truncated/reset HTTP responses are retried
+  (our calls are read-only).
+
 - **`mcp-score plan`**: the web fix simulator comes to the CLI. Findings
   become a prioritized **Now / Next / Later** checklist (Now = errors,
   `security.*` codes, or fixes worth >= 2 points; Next = other scored
@@ -22,7 +34,7 @@
   concrete. It is deliberately **not** in `check --json` output:
   `schemaVersion` stays `"1"` and shared reports don't leak full tool
   descriptions; `--from-report` plans draft from finding names instead.
-- 151 tests (18 new), still zero dependencies.
+- 159 tests (26 new), still zero dependencies.
 
 ## 0.9.0 — Unreleased
 

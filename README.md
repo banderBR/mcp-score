@@ -43,7 +43,8 @@ you trust a server or ship your own.
 mcp-score check --command "npx -y @modelcontextprotocol/server-filesystem /tmp"
 
 # Audit a remote server (Streamable HTTP)
-mcp-score check --url https://example.com/mcp
+mcp-score check --url https://example.com        # site link — discovery finds /mcp
+mcp-score check --url https://example.com/mcp    # direct endpoint also works
 
 # Machine-readable output and a CI gate
 mcp-score check --command "python -m my_server" --json
@@ -90,7 +91,8 @@ mcp-score check --command "python -m my_server" --fail-on security=85 --fail-on 
 mcp-score compare --command-a "npx -y server-a" --url-b https://example.com/mcp --markdown
 
 # Remote server with auth, token kept out of shell history
-MCP_TOKEN=… mcp-score check --url https://example.com/mcp --bearer-env MCP_TOKEN
+MCP_TOKEN=… mcp-score check --url https://example.com        # site link — discovery finds /mcp
+mcp-score check --url https://example.com/mcp    # direct endpoint also works --bearer-env MCP_TOKEN
 
 # JSON Schema for the report format (schemaVersion 1)
 mcp-score schema > report.schema.json
