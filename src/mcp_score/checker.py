@@ -9,6 +9,7 @@ Four categories, 100 points total:
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 
@@ -173,13 +174,18 @@ class Report:
             if not f.fix:
                 continue
             g = groups.setdefault(f.fix, {"fix": f.fix, "points": 0.0,
-                                          "count": 0, "tools": [], "codes": []})
+                                          "count": 0, "tools": [], "codes": [],
+                                          "_seen": set()})
             g["points"] += f.points
             g["count"] += 1
-            if f.tool and f.tool not in g["tools"]:
+            if f.tool and ("t", f.tool) not in g["_seen"]:
+                g["_seen"].add(("t", f.tool))
                 g["tools"].append(f.tool)
-            if f.code and f.code not in g["codes"]:
+            if f.code and ("c", f.code) not in g["_seen"]:
+                g["_seen"].add(("c", f.code))
                 g["codes"].append(f.code)
+        for g in groups.values():
+            g.pop("_seen", None)
         ranked = sorted(groups.values(), key=lambda g: (-g["points"], -g["count"], g["fix"]))
         for g in ranked:
             g["points"] = round(g["points"], 2)
@@ -225,7 +231,10 @@ def _estimate_tokens(info: ServerInfo) -> int:
 
 def check_server(info: ServerInfo) -> Report:
     findings: list[Finding] = []
-    tools = info.tools
+    tools = [t for t in (info.tools or []) if isinstance(t, dict)]
+    info.tools = tools
+    info.prompts = [x for x in (info.prompts or []) if isinstance(x, dict)]
+    info.resources = [x for x in (info.resources or []) if isinstance(x, dict)]
     n = max(len(tools), 1)
 
     # ---- Documentation (30) -------------------------------------------------
@@ -317,12 +326,64 @@ def check_server(info: ServerInfo) -> Report:
         if len(desc) >= 40:
             desc_tokens.append((str(tool.get("name", "")),
                                 set(re.findall(r"[a-z0-9]+", desc.lower()))))
+    # Prefix filtering: Jaccard >= 0.85 pairs must share a prefix token,
+    # so huge tool lists stay fast instead of O(n^2).
     near_pairs = []
-    for i in range(len(desc_tokens)):
-        for j in range(i + 1, len(desc_tokens)):
-            a, b = desc_tokens[i][1], desc_tokens[j][1]
-            if a and b and a != b and len(a & b) / len(a | b) >= 0.85:
-                near_pairs.append((desc_tokens[i][0], desc_tokens[j][0]))
+    prefix_index: dict[str, list[int]] = {}
+    sorted_tokens = []
+    doc_freq: dict[str, int] = {}
+    for _name, tokens in desc_tokens:
+        for tok in tokens:
+            doc_freq[tok] = doc_freq.get(tok, 0) + 1
+    for idx, (_name, tokens) in enumerate(desc_tokens):
+        toks = sorted(tokens, key=lambda w: (doc_freq[w], w))
+        sorted_tokens.append(toks)
+        if not toks:
+            continue
+        if len(desc_tokens) > 600:
+            # MinHash banding for huge lists: near-identical sets share a
+            # band with >99% probability at Jaccard 0.85; exact below 600.
+            mins = []
+            for seed in range(8):
+                best = None
+                for w in toks:
+                    h = (2166136261 ^ (seed * 16777619)) & 0xFFFFFFFF
+                    for ch in w:
+                        h ^= ord(ch)
+                        h = (h * 16777619) & 0xFFFFFFFF
+                    if best is None or h < best:
+                        best = h
+                mins.append(best)
+            for b in range(4):
+                key = f"mh{b}:{mins[b * 2]}:{mins[b * 2 + 1]}"
+                prefix_index.setdefault(key, []).append(idx)
+        else:
+            prefix_len = max(1, len(toks) - math.ceil(0.85 * len(toks)) + 1)
+            for tok in toks[:prefix_len]:
+                prefix_index.setdefault(tok, []).append(idx)
+    seen_pairs = set()
+    pair_budget = 200_000  # hard cap: penalty maxes at 2 pts anyway
+    for bucket in prefix_index.values():
+        if pair_budget <= 0:
+            break
+        for x in range(len(bucket)):
+            for y in range(x + 1, len(bucket)):
+                i, j = bucket[x], bucket[y]
+                if (i, j) in seen_pairs:
+                    continue
+                seen_pairs.add((i, j))
+                pair_budget -= 1
+                if pair_budget < 0:
+                    break
+                a, b = desc_tokens[i][1], desc_tokens[j][1]
+                if not a or not b:
+                    continue
+                if min(len(a), len(b)) / max(len(a), len(b)) < 0.85:
+                    continue
+                inter = len(a & b)
+                union = len(a) + len(b) - inter
+                if a != b and union and inter / union >= 0.85:
+                    near_pairs.append((desc_tokens[i][0], desc_tokens[j][0]))
     if near_pairs:
         penalty = min(2.0, 0.5 * len(near_pairs))
         doc -= penalty
@@ -754,7 +815,10 @@ def check_server(info: ServerInfo) -> Report:
                                 fix="Make tool names unique."))
         spec -= 2
     normalized = [re.sub(r"[^a-z0-9]", "", name.lower()) for name in names]
-    confusable = sorted({x for x in normalized if normalized.count(x) > 1})
+    _norm_counts: dict[str, int] = {}
+    for _x in normalized:
+        _norm_counts[_x] = _norm_counts.get(_x, 0) + 1
+    confusable = sorted(x for x, c in _norm_counts.items() if c > 1)
     exact_dupes = len(set(names)) != len(names)
     if confusable and not exact_dupes:
         findings.append(Finding("warning", "spec",

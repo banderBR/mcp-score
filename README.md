@@ -8,6 +8,11 @@
 
 **Audit any MCP server in one command. Get a quality and security score out of 100.**
 
+### 🌐 Try it in your browser: [mcp-score.pages.dev](https://mcp-score.pages.dev)
+
+Paste a server link, get the score — no install. Leaderboard of 128 audited
+servers, side-by-side compare, fix simulator, 9 languages.
+
 ```bash
 pip install git+https://github.com/banderBR/mcp-score   # PyPI release in progress
 mcp-score check --command "npx -y @modelcontextprotocol/server-filesystem /tmp"

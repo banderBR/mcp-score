@@ -271,3 +271,30 @@ class TestRobustnessV09(unittest.TestCase):
         rows = score_entries([{"name": "x", "command": "run x"}], fetch=boom)
         self.assertIsNone(rows[0].score)
         self.assertIn("kaboom", rows[0].error)
+
+
+class TestRobustnessV10(unittest.TestCase):
+    """Bug-hunt regressions: malformed tools and huge tool lists."""
+
+    def test_malformed_tools_do_not_crash(self):
+        info = ServerInfo(server_name="x", transport="stdio",
+                          protocol_version="2025-03-26",
+                          instructions="guidance",
+                          tools=[None, 42, "bad", {}])
+        report = check_server(info)
+        self.assertGreaterEqual(report.score, 0)
+
+    def test_huge_tool_list_is_fast(self):
+        import time
+        tools = [{"name": f"t{i}",
+                  "description": f"Does thing {i} well and safely for users everywhere.",
+                  "inputSchema": {"type": "object", "properties": {
+                      "q": {"type": "string", "description": "query"}}},
+                  "annotations": {"readOnlyHint": True}} for i in range(5000)]
+        info = ServerInfo(server_name="x", transport="stdio",
+                          protocol_version="2025-03-26",
+                          instructions="guidance", tools=tools)
+        start = time.time()
+        report = check_server(info)
+        self.assertLess(time.time() - start, 10)
+        self.assertGreater(report.score, 0)
