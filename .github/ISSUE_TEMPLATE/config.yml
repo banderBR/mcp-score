@@ -1,5 +1,11 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Claim your score / add your server to the leaderboard
+    url: https://github.com/banderBR/mcp-score/issues/new?template=add-my-server.yml
+    about: Get audited and listed, then copy your README badge from your server page.
+  - name: Try it in your browser first
+    url: https://mcp-score.pages.dev
+    about: Paste a server link and get the score — no install needed.
   - name: Security vulnerability in MCP Score itself
     url: https://github.com/banderBR/mcp-score/security/advisories/new
     about: Please report security issues privately, not as public issues.

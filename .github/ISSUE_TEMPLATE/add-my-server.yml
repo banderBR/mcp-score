@@ -1,0 +1,46 @@
+name: Add my server to the leaderboard
+description: Get your MCP server audited and listed (or re-audited after fixes)
+title: "Leaderboard: "
+labels: [leaderboard]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We audit declarations only — tools are listed, never invoked.
+        Servers that cannot be audited are listed with their real error,
+        never given an invented score. After listing, your server page on
+        https://mcp-score.pages.dev gets a "Claim your score" badge and
+        embed snippet for your README.
+  - type: input
+    id: server
+    attributes:
+      label: Server name and homepage / repository
+      placeholder: "my-server — https://github.com/you/my-server"
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do we audit it?
+      description: >-
+        The exact stdio install/run command (e.g. `npx -y my-server`,
+        `uvx my-server`, `python -m my_server`) OR the public Streamable
+        HTTP endpoint / site URL. Note any placeholder credentials needed
+        just to start — never paste real secrets.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Request type
+      options:
+        - New server — first audit
+        - Re-audit — I shipped fixes, please refresh my score
+        - Correction — name, link, or audit conditions are wrong
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything we should know?
+      description: Auth requirements, platform limits, tools that only appear after setup, etc.

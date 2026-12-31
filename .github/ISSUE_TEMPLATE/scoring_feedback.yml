@@ -1,19 +1,41 @@
-name: Scoring feedback / new check
-description: A score looks unfair, or a check is missing
+name: Scoring calibration
+description: A score looks unfair, a rule misfires, or a check is missing
+title: "Scoring: "
 labels: [scoring]
 body:
-  - type: textarea
-    id: case
+  - type: markdown
     attributes:
-      label: The case
-      description: >
-        The server or tool list, the score it got (paste `mcp-score check
-        --json` output if you can), and why you think it is wrong — or the
-        problem a new check should catch, with a real example.
+      value: |
+        Calibration feedback from real servers is how the rubric improves.
+        Please include the report so we can reproduce the exact finding.
+  - type: input
+    id: server
+    attributes:
+      label: Server audited
+      description: Name/link, or "minimal tool list below". Do not paste real credentials.
+    validations:
+      required: true
+  - type: input
+    id: score
+    attributes:
+      label: Score it got (and the rule code, if one finding is the problem)
+      placeholder: "64/100 (D) — security.misleading-readonly"
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: >-
+        Paste `mcp-score check ... --json` output (or the relevant finding
+        lines), or a minimal tool list that reproduces it.
+      render: json
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
       label: What should happen instead?
-      description: The score/finding you would expect, and the rule that produces it.
+      description: >-
+        The score/finding you would expect, and the rule that produces it.
+        If this is a missing check, show a real example it should catch.
+    validations:
+      required: true

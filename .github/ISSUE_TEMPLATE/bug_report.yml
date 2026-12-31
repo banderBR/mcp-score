@@ -1,12 +1,25 @@
 name: Bug report
-description: Something in MCP Score is broken
+description: Something in MCP Score is broken (CLI, Action, or web UI)
+title: "Bug: "
 labels: [bug]
 body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where?
+      options:
+        - CLI (mcp-score check / plan / badge / …)
+        - MCP-server mode (mcp-score serve)
+        - GitHub Action
+        - Web UI (mcp-score.pages.dev)
+        - Leaderboard data
+    validations:
+      required: true
   - type: textarea
     id: what
     attributes:
       label: What happened?
-      description: The command you ran, what happened, and what you expected.
+      description: The command or link you used, what happened, and what you expected.
     validations:
       required: true
   - type: textarea
@@ -17,5 +30,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: MCP Score version
-      description: Output of `mcp-score --version`, plus your Python version.
+      label: Versions
+      description: Output of `mcp-score --version`, plus your Python and OS versions (or browser, for the web UI).
+    validations:
+      required: true

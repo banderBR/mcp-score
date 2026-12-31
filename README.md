@@ -4,20 +4,26 @@
 ![MCP Score](examples/mcp-score-badge.svg)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+[![Tests: 159](https://img.shields.io/badge/tests-159-brightgreen.svg)](#contributing)
 [![banderBR/mcp-scoreMCPserver](https://glama.ai/mcp/servers/banderBR/mcp-score/badge)](https://glama.ai/mcp/servers/banderBR/mcp-score)
 
 **Audit any MCP server in one command. Get a quality and security score out of 100.**
 
-### 🌐 Try it in your browser: [mcp-score.pages.dev](https://mcp-score.pages.dev)
+[![MCP Score — 128 servers audited, median 72/100, only 4 reach grade A](assets/hero.svg)](https://mcp-score.pages.dev)
 
-Paste a server link, get the score — no install. Leaderboard of 128 audited
-servers, side-by-side compare, fix simulator, 9 languages.
+| 🌐 Try it now | ⌨️ Install the CLI | 🏷️ Claim your score |
+|---|---|---|
+| Paste a server link at **[mcp-score.pages.dev](https://mcp-score.pages.dev)** — no install. Leaderboard of 128 audited servers, side-by-side compare, fix plan, 9 languages. | `pip install git+https://github.com/banderBR/mcp-score` then audit any stdio or HTTP server (below). | On the leaderboard? Open your server's page and copy a README badge or embed widget that links back to your score. [How ↓](#claim-your-score) |
 
 ```bash
-pip install git+https://github.com/banderBR/mcp-score   # PyPI release in progress
+pip install git+https://github.com/banderBR/mcp-score
 mcp-score check --command "npx -y @modelcontextprotocol/server-filesystem /tmp"
 # → SCORE  81/100  (grade B), with findings you can act on
 ```
+
+> ⚠️ **Not on PyPI under this name.** The `mcp-score` name on PyPI belongs to
+> an unrelated project — `pip install mcp-score` does **not** install this
+> tool. Install from GitHub as above until a package name is settled.
 
 Zero dependencies. Pure Python standard library. Works over stdio and
 Streamable HTTP, as a CLI, a GitHub Action, a README badge, and — since
@@ -25,6 +31,8 @@ v0.2.0 — as an MCP server your agent can call itself.
 
 **We audited 128 popular MCP servers live: 98 scored, median 72, only 4
 in the A band.** Full table: [`examples/LEADERBOARD.md`](examples/LEADERBOARD.md).
+
+[![The MCP Score leaderboard: grade distribution and top-ranked servers](https://mcp-score.pages.dev/screenshot-leaderboard.png)](https://mcp-score.pages.dev/#/leaderboard)
 
 ## Why
 
@@ -91,16 +99,17 @@ mcp-score check --command "python -m my_server" --fail-on security=85 --fail-on 
 mcp-score compare --command-a "npx -y server-a" --url-b https://example.com/mcp --markdown
 
 # Remote server with auth, token kept out of shell history
-MCP_TOKEN=… mcp-score check --url https://example.com        # site link — discovery finds /mcp
-mcp-score check --url https://example.com/mcp    # direct endpoint also works --bearer-env MCP_TOKEN
+MCP_TOKEN=… mcp-score check --url https://example.com/mcp --bearer-env MCP_TOKEN
 
 # JSON Schema for the report format (schemaVersion 1)
 mcp-score schema > report.schema.json
 ```
 
-Install today from GitHub (above). Once the PyPI release lands,
-`pip install mcp-score` and `pipx run mcp-score check --command "..."` work
-the same way. Requires Python 3.10+.
+Install from GitHub (above); requires Python 3.10+. There is no PyPI
+release of this project yet, and the `mcp-score` name on PyPI is an
+unrelated package — do not `pip install mcp-score` expecting this tool.
+`pipx install git+https://github.com/banderBR/mcp-score` works if you
+prefer pipx.
 
 ## Example report
 
@@ -205,7 +214,8 @@ CLI — only point it at servers you trust enough to run. (For the record:
 MCP Score scores itself **100/100, grade A**.)
 
 A [`server.json`](server.json) manifest is included for the official MCP
-Registry; registration follows the PyPI release.
+Registry; registration is pending a settled package name (see the PyPI
+note at the top — the `mcp-score` name there is not this project).
 
 ## GitHub Action
 
@@ -238,7 +248,7 @@ is updated in place on every push, not spammed), `baseline-path` + `max-drop`
 (regression diff gate), `history-path`, `sarif-path`, `junit-path`.
 Outputs: `score`, `grade`. The Markdown report (and diff, with a baseline)
 is also written to the job summary. The Action installs MCP Score from its
-own checkout, so it works whether or not the PyPI release has landed.
+own checkout, so no PyPI release is needed.
 CI recipes — gate, diff, history, Action: [`docs/ci.md`](docs/ci.md);
 PR-comment diff workflow:
 [`examples/pr-score-diff-workflow.yml`](examples/pr-score-diff-workflow.yml).
@@ -272,6 +282,30 @@ Either badge can also be built from a saved report without re-auditing:
 `mcp-score badge --from-report report.json`. Styles match shields.io:
 `--style flat|flat-square|plastic|for-the-badge`. Details:
 [`docs/badge.md`](docs/badge.md).
+
+## Claim your score
+
+If your server is on the [leaderboard](https://mcp-score.pages.dev/#/leaderboard),
+its page (e.g. `https://mcp-score.pages.dev/#/server/<your-server>`) has a
+**Claim your score** card with ready-to-paste snippets:
+
+- **README badge** — Markdown for a shields.io badge showing your score and
+  grade, linking back to your score page.
+- **Embed widget** — an `<iframe>` snippet with your score ring and rank,
+  for docs sites and landing pages.
+
+Copy, paste, done — the badge tells users your server was audited before
+they install it. Scores are a dated snapshot of the audit, so after you
+ship fixes, re-audit locally (`mcp-score check … --fix`), and
+[open an issue](https://github.com/banderBR/mcp-score/issues/new?template=add-my-server.yml)
+to get the leaderboard refreshed. Prefer a badge that never goes stale?
+Generate your own SVG or shields.io endpoint JSON in CI — see
+[Badge](#badge) above and [`docs/badge.md`](docs/badge.md).
+
+Not on the leaderboard yet? [Ask to be added](https://github.com/banderBR/mcp-score/issues/new?template=add-my-server.yml)
+with your install command or endpoint URL. Servers that cannot be audited
+(auth-gated, platform-only, crashing) are listed with their real error —
+never given an invented score.
 
 ## Scored servers
 
@@ -324,7 +358,8 @@ Full table with category breakdowns, context costs, each server's
 biggest single win, and notes:
 [`examples/LEADERBOARD.md`](examples/LEADERBOARD.md), or the standalone
 HTML page [`examples/leaderboard.html`](examples/leaderboard.html). Want your server
-scored and listed? Open an issue with its install command.
+scored and listed? [Open an add-my-server issue](https://github.com/banderBR/mcp-score/issues/new?template=add-my-server.yml)
+with its install command — or claim the score you already have ([above](#claim-your-score)).
 
 ## Configuration
 
@@ -407,7 +442,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Especially useful: new checks with a
 real server that demonstrates the problem, scoring-calibration reports, and
 audits of popular servers for `examples/`.
 
-Run the tests with `python -m unittest discover -s tests`.
+Run the tests with `python -m unittest discover -s tests` (159 tests).
+
+Scored your own server with MCP Score? The most useful thing you can do
+for the project is put the [badge](#claim-your-score) in your README and
+file a [scoring-calibration issue](https://github.com/banderBR/mcp-score/issues/new?template=scoring_feedback.yml)
+for any rule that judged your server unfairly — real servers are how the
+rubric gets better.
 
 ## License
 

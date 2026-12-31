@@ -1,0 +1,29 @@
+# Discussion form — only takes effect if GitHub Discussions are enabled
+# for the repo and a category with this slug exists. Until then it is inert;
+# the scoring_feedback issue template covers the same ground.
+title: "Scoring calibration: "
+labels: [scoring]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Think a rule judged a server unfairly, or a check is missing?
+        Bring the report — real servers are how the rubric gets better.
+  - type: input
+    id: server
+    attributes:
+      label: Server and score
+      placeholder: "my-server — 64/100 (D)"
+    validations:
+      required: true
+  - type: textarea
+    id: case
+    attributes:
+      label: The case
+      description: The finding/rule in question and why it is wrong (or the missing check, with a real example).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should the rubric do instead?
