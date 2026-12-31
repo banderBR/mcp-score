@@ -1,4 +1,4 @@
-"""Command-line interface: check / badge / diff / compare / history / init / serve / schema / leaderboard."""
+"""Command-line interface: check / plan / badge / diff / compare / history / init / serve / schema / leaderboard."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from .html_report import render_html
 from .leaderboard import (load_entries, render_leaderboard,
                           render_leaderboard_html, rows_from_reports, score_entries)
 from .outputs import render_junit, render_sarif
+from .plan import build_plan, render_plan_markdown, render_plan_text
 from .scaffold import init_repo
 from .watch import watch as watch_files
 from .server import serve as serve_mcp
@@ -216,6 +217,20 @@ def main(argv: list[str] | None = None) -> int:
                        help="per-category percent floor, e.g. --fail-on security=85 "
                             "(repeatable; categories: documentation, schema, "
                             "security, spec)")
+
+    plan = sub.add_parser("plan", help="prioritized Now/Next/Later action plan "
+                                       "with effort estimates, projected scores, "
+                                       "and drafted example fixes")
+    _add_target_args(plan)
+    plan.add_argument("--json", action="store_true", help="output JSON instead of text")
+    plan.add_argument("--markdown", action="store_true",
+                      help="output Markdown checklist (for issues/PRs)")
+    plan.add_argument("--from-report", metavar="PATH",
+                      help="build the plan from a saved 'check --json' report "
+                           "instead of auditing again")
+    plan.add_argument("--config", metavar="PATH",
+                      help="config file (default: ./mcp-score.toml if present); "
+                           "ignore rules apply to the live audit")
 
     badge = sub.add_parser("badge", help="audit a server and write an SVG badge")
     _add_target_args(badge)
@@ -430,6 +445,33 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{scored}/{len(rows)} servers scored → {args.output}")
         else:
             print(markdown)
+        return 0
+    if args.subcommand == "plan":
+        if args.from_report and (args.command or args.url):
+            print("error: give either --from-report or --command/--url, not both",
+                  file=sys.stderr)
+            return 1
+        try:
+            if args.from_report:
+                plan_data = build_plan(load_report(args.from_report))
+            elif args.command or args.url:
+                config = load_config(args.config)
+                report = check_server(_fetch(args))
+                apply_ignore(report, config.get("ignore", []))
+                plan_data = build_plan(report)
+            else:
+                print("error: give --command/--url to audit live, or "
+                      "--from-report PATH for a saved report", file=sys.stderr)
+                return 1
+        except (OSError, ValueError, MCPClientError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(plan_data, indent=2, ensure_ascii=False))
+        elif args.markdown:
+            print(render_plan_markdown(plan_data), end="")
+        else:
+            print(render_plan_text(plan_data))
         return 0
     if args.subcommand == "badge" and args.from_report:
         try:

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.10.0 — Unreleased
+
+- **`mcp-score plan`**: the web fix simulator comes to the CLI. Findings
+  become a prioritized **Now / Next / Later** checklist (Now = errors,
+  `security.*` codes, or fixes worth >= 2 points; Next = other scored
+  fixes; Later = 0-point polish), each item with recoverable points, an
+  effort estimate (documented per-rule heuristic, capped per item), a
+  drafted example fix using the real tool/parameter names — description
+  templates, annotation values inferred from danger/read/network words,
+  parameter patches — and a copy-paste JSON tool patch where one applies.
+  Every group shows the cumulative projected score (capped at 100).
+  Same target flags as `check` (`--command`/`--url`/`--header`/
+  `--timeout`/`--env`/`--bearer-env`, plus `--config` ignore rules),
+  `--json` for tooling, `--markdown` for issues/PRs, and
+  `--from-report PATH` to plan from a saved `check --json` report.
+  Python API: `build_plan(report_or_dict, tools=None)`.
+- Reports now carry a sanitized tools snapshot on the `Report` object
+  (name/title/description, parameter name/type/description, required,
+  hint annotations — never defaults/examples) so plan examples are
+  concrete. It is deliberately **not** in `check --json` output:
+  `schemaVersion` stays `"1"` and shared reports don't leak full tool
+  descriptions; `--from-report` plans draft from finding names instead.
+- 151 tests (18 new), still zero dependencies.
+
 ## 0.9.0 — Unreleased
 
 - **Bigger leaderboard**: the leaderboard grows from 60 to **128 popular MCP servers audited

@@ -56,6 +56,11 @@ mcp-score check --command "python -m my_server" --html report.html
 # Ranked fixes: what to change first to raise the score
 mcp-score check --command "python -m my_server" --fix
 
+# Action plan: Now/Next/Later checklist with effort estimates, projected
+# score after each group, drafted example fixes, and copy-paste JSON patches
+mcp-score plan --command "python -m my_server"
+mcp-score plan --from-report baseline.json --markdown   # plan from a saved report
+
 # Catch regressions: diff against a committed baseline report
 mcp-score check --command "python -m my_server" --json > baseline.json
 mcp-score diff baseline.json --command "python -m my_server" --max-drop 0

@@ -111,6 +111,12 @@ class Report:
     findings: list[Finding] = field(default_factory=list)
     token_estimate: int = 0
     annotation_stats: dict = field(default_factory=dict)
+    # Sanitized tools snapshot (name/title/description, parameter
+    # name/type/description, required, hint annotations) for drafting
+    # concrete fixes (see plan.py). Deliberately NOT in to_dict():
+    # shared reports must not leak full tool descriptions, and the
+    # schemaVersion 1 report shape stays unchanged.
+    tools_snapshot: list = field(default_factory=list)
 
     @property
     def score(self) -> int:
@@ -227,6 +233,37 @@ def _estimate_tokens(info: ServerInfo) -> int:
     for tool in info.tools:
         total_chars += len(_tool_text(tool)) + 60  # JSON scaffolding overhead
     return total_chars // 4
+
+
+_SNAPSHOT_HINTS = ("readOnlyHint", "destructiveHint", "idempotentHint",
+                   "openWorldHint", "title")
+
+
+def _tools_snapshot(tools: list) -> list:
+    """Sanitized snapshot: no defaults/examples (possible secrets), no
+    arbitrary schema keys — only what fix-drafting needs."""
+    snapshot = []
+    for tool in tools:
+        schema = tool.get("inputSchema") or {}
+        params = []
+        for prop_name, prop in (schema.get("properties") or {}).items():
+            prop = prop if isinstance(prop, dict) else {}
+            params.append({
+                "name": str(prop_name),
+                "type": prop.get("type") if isinstance(prop.get("type"), str) else "",
+                "description": str(prop.get("description", "") or "")[:500],
+            })
+        annotations = tool.get("annotations") or {}
+        snapshot.append({
+            "name": str(tool.get("name", "")),
+            "title": str(tool.get("title", "") or annotations.get("title", "") or ""),
+            "description": str(tool.get("description", "") or "")[:2000],
+            "params": params,
+            "required": [str(r) for r in (schema.get("required") or [])],
+            "annotations": {k: annotations[k] for k in _SNAPSHOT_HINTS
+                            if isinstance(annotations.get(k), (bool, str))},
+        })
+    return snapshot
 
 
 def check_server(info: ServerInfo) -> Report:
@@ -931,6 +968,7 @@ def check_server(info: ServerInfo) -> Report:
         findings=findings,
         token_estimate=token_estimate,
         annotation_stats=annotation_stats,
+        tools_snapshot=_tools_snapshot(tools),
     )
     return report
 
