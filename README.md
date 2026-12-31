@@ -21,9 +21,10 @@ mcp-score check --command "npx -y @modelcontextprotocol/server-filesystem /tmp"
 # → SCORE  81/100  (grade B), with findings you can act on
 ```
 
-> ⚠️ **Not on PyPI under this name.** The `mcp-score` name on PyPI belongs to
-> an unrelated project — `pip install mcp-score` does **not** install this
-> tool. Install from GitHub as above until a package name is settled.
+> ⚠️ **Not on PyPI under this name.** The plain `mcp-score` name is not available on PyPI
+> (too similar to an existing package), so `pip install mcp-score` does
+> **not** install this tool. Install from GitHub as above; the PyPI
+> package will be `mcp-score-cli`.
 
 Zero dependencies. Pure Python standard library. Works over stdio and
 Streamable HTTP, as a CLI, a GitHub Action, a README badge, and — since
@@ -106,8 +107,9 @@ mcp-score schema > report.schema.json
 ```
 
 Install from GitHub (above); requires Python 3.10+. There is no PyPI
-release of this project yet, and the `mcp-score` name on PyPI is an
-unrelated package — do not `pip install mcp-score` expecting this tool.
+release of this project yet — do not `pip install mcp-score` expecting
+this tool (that name is unavailable on PyPI); the package name will be
+`mcp-score-cli`.
 `pipx install git+https://github.com/banderBR/mcp-score` works if you
 prefer pipx.
 
@@ -215,7 +217,7 @@ MCP Score scores itself **100/100, grade A**.)
 
 A [`server.json`](server.json) manifest is included for the official MCP
 Registry; registration is pending a settled package name (see the PyPI
-note at the top — the `mcp-score` name there is not this project).
+note at the top).
 
 ## GitHub Action
 

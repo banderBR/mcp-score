@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mcp-score"
+name = "mcp-score-cli"
 version = "0.10.0"
 description = "Quality and security checker for Model Context Protocol (MCP) servers — score, report, badge, and CI gate."
 readme = "README.md"
@@ -24,9 +24,10 @@ dependencies = []
 
 [project.scripts]
 mcp-score = "mcp_score.cli:main"
+mcp-score-cli = "mcp_score.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/banderBR/mcp-score"
+Homepage = "https://mcp-score.pages.dev"
 Repository = "https://github.com/banderBR/mcp-score"
 Issues = "https://github.com/banderBR/mcp-score/issues"
 

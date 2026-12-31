@@ -1,1 +1,30 @@
-{"$schema":"https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json","description":"Audit MCP servers: quality and security score out of 100, with findings.","name":"io.github.banderBR/mcp-score","packages":[{"identifier":"mcp-score","packageArguments":[{"type":"positional","value":"serve"}],"registryBaseUrl":"https://pypi.org","registryType":"pypi","runtimeHint":"uvx","transport":{"type":"stdio"},"version":"0.10.0"}],"repository":{"source":"github","url":"https://github.com/banderBR/mcp-score"},"title":"MCP Score","version":"0.10.0","websiteUrl":"https://github.com/banderBR/mcp-score"}
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "description": "Audit MCP servers: quality and security score out of 100, with findings.",
+  "name": "io.github.banderBR/mcp-score",
+  "packages": [
+    {
+      "identifier": "mcp-score-cli",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "serve"
+        }
+      ],
+      "registryBaseUrl": "https://pypi.org",
+      "registryType": "pypi",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "version": "0.10.0"
+    }
+  ],
+  "repository": {
+    "source": "github",
+    "url": "https://github.com/banderBR/mcp-score"
+  },
+  "title": "MCP Score",
+  "version": "0.10.0",
+  "websiteUrl": "https://mcp-score.pages.dev"
+}

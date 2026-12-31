@@ -7,8 +7,8 @@ Python 3.10+, MIT.
 
 ## Install
 
-There is no PyPI release of this project, and the `mcp-score` name on
-PyPI belongs to an unrelated package — do not `pip install mcp-score`.
+There is no PyPI release of this project yet — do not `pip install
+mcp-score` (name unavailable on PyPI); the package will be `mcp-score-cli`.
 Install from GitHub:
 
 ```bash

@@ -107,7 +107,7 @@ class TestRegistryManifest(unittest.TestCase):
         self.assertEqual(m["version"], mcp_score.__version__)
         pkg = m["packages"][0]
         self.assertEqual(pkg["registryType"], "pypi")
-        self.assertEqual(pkg["identifier"], "mcp-score")
+        self.assertEqual(pkg["identifier"], "mcp-score-cli")
         self.assertEqual(pkg["version"], mcp_score.__version__)
         self.assertEqual(pkg["transport"]["type"], "stdio")
         self.assertIn({"type": "positional", "value": "serve"},
