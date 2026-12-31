@@ -63,15 +63,18 @@ Commit `scores.json` and release notes can cite real, dated measurements.
   with:
     command: "node dist/index.js"
     min-score: "80"
-    comment: "true"                 # Markdown report as a PR comment
+    comment: "true"                 # sticky PR comment, updated in place
     baseline-path: "mcp-score-baseline.json"  # optional: regression diff
     max-drop: "0"                   # fail if the score drops at all
     badge-path: "mcp-score-badge.svg"         # optional: regenerate SVG badge
     badge-endpoint-path: "mcp-score-badge.json"  # optional: shields endpoint JSON
 ```
 
-Inputs: `command` or `url`, `min-score`, `comment`, `baseline-path`,
-`max-drop`, `badge-path`, `badge-endpoint-path`.
+Inputs: `command` or `url`, `min-score`, `preset` / `fail-on`, `comment`
+(sticky: identified by a `<!-- mcp-score -->` marker and updated in place
+on every push instead of spamming new comments), `baseline-path`,
+`max-drop`, `badge-path`, `badge-endpoint-path`, `badge-style`,
+`history-path`, `sarif-path`, `junit-path`.
 Outputs: `score`, `grade`. The Markdown report (and the diff, when a
 baseline is given) is written to the job summary. The Action installs
 MCP Score from its own checkout, so it works with or without PyPI.

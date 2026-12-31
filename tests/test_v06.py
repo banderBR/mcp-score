@@ -157,7 +157,7 @@ class TestBadgeEndpoint(unittest.TestCase):
         payload = badge_endpoint(91, "A")
         self.assertEqual(payload, {"schemaVersion": 1, "label": "MCP Score",
                                    "message": "91/100 (A)",
-                                   "color": "brightgreen"})
+                                   "color": "brightgreen", "style": "flat"})
         self.assertEqual(badge_endpoint(46, "F")["color"], "red")
         self.assertEqual(json.loads(badge_endpoint_json(73, "C"))["color"],
                          "yellow")

@@ -391,5 +391,507 @@
   "command": "npx -y xcodebuildmcp@latest mcp",
   "homepage": "https://github.com/getsentry/XcodeBuildMCP",
   "note": "Audited on Linux; only the workflows that load without Xcode are listed."
+ },
+ {
+  "name": "stripe (remote)",
+  "url": "https://mcp.stripe.com",
+  "homepage": "https://docs.stripe.com/mcp",
+  "note": "Remote endpoint responded 401 to an unauthenticated initialize/GET check; OAuth/API-key required, so unauthenticated audit records auth-gated rather than listing tools."
+ },
+ {
+  "name": "cloudflare (remote)",
+  "url": "https://mcp.cloudflare.com/mcp",
+  "homepage": "https://developers.cloudflare.com/agents/model-context-protocol/",
+  "note": "Remote endpoint responded 401 to an unauthenticated initialize/GET check; OAuth/API-key required, so unauthenticated audit records auth-gated rather than listing tools."
+ },
+ {
+  "name": "cloudflare-docs (remote)",
+  "url": "https://docs.mcp.cloudflare.com/mcp",
+  "homepage": "https://developers.cloudflare.com/agents/model-context-protocol/",
+  "note": "Public docs endpoint; responded 405 to GET (POST-only MCP endpoint), no credentials needed."
+ },
+ {
+  "name": "huggingface (remote)",
+  "url": "https://huggingface.co/mcp",
+  "homepage": "https://huggingface.co/docs/hub/mcp",
+  "note": "Responded 405 to GET (POST-only MCP endpoint); anonymous access allowed for public tools, HF token optional."
+ },
+ {
+  "name": "deepwiki (remote)",
+  "url": "https://mcp.deepwiki.com/mcp",
+  "homepage": "https://deepwiki.com",
+  "note": "Public no-auth endpoint; responded 405 to GET (POST-only MCP endpoint)."
+ },
+ {
+  "name": "gitmcp (remote)",
+  "url": "https://gitmcp.io/facebook/react",
+  "homepage": "https://gitmcp.io",
+  "note": "Audited the facebook/react GitMCP endpoint; it listed 0 tools without further setup."
+ },
+ {
+  "name": "linear (remote)",
+  "url": "https://mcp.linear.app/mcp",
+  "homepage": "https://linear.app/docs/mcp",
+  "note": "Remote endpoint responded 401 to an unauthenticated initialize/GET check; OAuth/API-key required, so unauthenticated audit records auth-gated rather than listing tools."
+ },
+ {
+  "name": "notion (remote)",
+  "url": "https://mcp.notion.com/mcp",
+  "homepage": "https://developers.notion.com/docs/mcp",
+  "note": "Remote endpoint responded 401 to an unauthenticated initialize/GET check; OAuth/API-key required, so unauthenticated audit records auth-gated rather than listing tools."
+ },
+ {
+  "name": "sentry (remote)",
+  "url": "https://mcp.sentry.dev/mcp",
+  "homepage": "https://docs.sentry.io/product/sentry-mcp/",
+  "note": "Remote endpoint responded 401 to an unauthenticated initialize/GET check; OAuth/API-key required, so unauthenticated audit records auth-gated rather than listing tools."
+ },
+ {
+  "name": "vercel (remote)",
+  "url": "https://mcp.vercel.com",
+  "homepage": "https://vercel.com/docs/mcp/vercel-mcp",
+  "note": "Remote endpoint responded 401 to an unauthenticated initialize/GET check; OAuth/API-key required, so unauthenticated audit records auth-gated rather than listing tools."
+ },
+ {
+  "name": "canva (remote)",
+  "url": "https://mcp.canva.com/mcp",
+  "homepage": "https://www.canva.dev/docs/mcp/",
+  "note": "Remote endpoint responded 401 to an unauthenticated initialize/GET check; OAuth/API-key required, so unauthenticated audit records auth-gated rather than listing tools."
+ },
+ {
+  "name": "postman (remote)",
+  "url": "https://mcp.postman.com/minimal",
+  "homepage": "https://learning.postman.com/docs/postman-ai/postman-mcp-server/overview/",
+  "note": "Remote endpoint responded 401 to an unauthenticated initialize/GET check; OAuth/API-key required, so unauthenticated audit records auth-gated rather than listing tools. Minimal toolset endpoint as documented."
+ },
+ {
+  "name": "paypal (remote)",
+  "url": "https://mcp.paypal.com/mcp",
+  "homepage": "https://developer.paypal.com/tools/mcp-server/",
+  "note": "Remote endpoint responded 401 to an unauthenticated initialize/GET check; OAuth/API-key required, so unauthenticated audit records auth-gated rather than listing tools."
+ },
+ {
+  "name": "asana (remote)",
+  "url": "https://mcp.asana.com/v2/mcp",
+  "homepage": "https://developers.asana.com/docs/mcp-server",
+  "note": "Remote endpoint responded 401 to an unauthenticated initialize/GET check; OAuth/API-key required, so unauthenticated audit records auth-gated rather than listing tools."
+ },
+ {
+  "name": "microsoft-learn (remote)",
+  "url": "https://learn.microsoft.com/api/mcp",
+  "homepage": "https://learn.microsoft.com/en-us/training/support/mcp",
+  "note": "Public no-auth endpoint; responded 405 to GET (POST-only MCP endpoint)."
+ },
+ {
+  "name": "aws-knowledge (remote)",
+  "url": "https://knowledge-mcp.global.api.aws",
+  "homepage": "https://awslabs.github.io/mcp/servers/aws-knowledge-mcp-server/",
+  "note": "Public no-auth endpoint; responded 405 to GET (POST-only MCP endpoint)."
+ },
+ {
+  "name": "alpha-vantage (remote)",
+  "url": "https://mcp.alphavantage.co/mcp?apikey=demo",
+  "homepage": "https://www.alphavantage.co/documentation/#mcp",
+  "note": "Uses Alpha Vantage's documented public demo API key; responded 405 to GET."
+ },
+ {
+  "name": "jina (remote)",
+  "url": "https://mcp.jina.ai/v1",
+  "homepage": "https://jina.ai/reader/",
+  "note": "Responded 200 text/event-stream to GET; Jina API key optional for higher limits."
+ },
+ {
+  "name": "pinecone",
+  "command": "npx -y @pinecone-database/mcp",
+  "homepage": "https://github.com/pinecone-io/pinecone-mcp",
+  "env": {
+   "PINECONE_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked. Without a key it still serves documentation search per upstream README."
+ },
+ {
+  "name": "e2b",
+  "command": "npx -y @e2b/mcp-server",
+  "homepage": "https://github.com/e2b-dev/mcp-server",
+  "env": {
+   "E2B_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "airbnb",
+  "command": "npx -y @openbnb/mcp-server-airbnb",
+  "homepage": "https://github.com/openbnb-org/mcp-server-airbnb"
+ },
+ {
+  "name": "todoist (official)",
+  "command": "npx -y --package=@todoist/mcp todoist-mcp",
+  "homepage": "https://github.com/todoist/todoist-mcp",
+  "env": {
+   "TODOIST_API_KEY": "placeholder"
+  },
+  "note": "Documented launch (npx --package=@todoist/mcp todoist-mcp) fails in our audit environment: the package bin is not found after install. Listed as failed, not scored."
+ },
+ {
+  "name": "obsidian",
+  "command": "uvx mcp-obsidian",
+  "homepage": "https://pypi.org/project/mcp-obsidian/",
+  "env": {
+   "OBSIDIAN_API_KEY": "placeholder",
+   "OBSIDIAN_HOST": "127.0.0.1"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "discord",
+  "command": "npx -y mcp-discord",
+  "homepage": "https://github.com/barryyip0625/mcp-discord",
+  "env": {
+   "DISCORD_TOKEN": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "spotify",
+  "command": "uvx --with \"mcp<2\" spotify-mcp-server",
+  "homepage": "https://github.com/nlevy/spotify-mcp-server",
+  "env": {
+   "SPOTIFY_CLIENT_ID": "placeholder",
+   "SPOTIFY_CLIENT_SECRET": "placeholder",
+   "SPOTIFY_REDIRECT_URI": "http://127.0.0.1:8888/callback"
+  },
+  "note": "Pinned mcp<2; the server crashes on MCP SDK v2. Placeholder credentials; tools listed, never invoked."
+ },
+ {
+  "name": "docker",
+  "command": "uvx mcp-server-docker",
+  "homepage": "https://github.com/ckreiling/mcp-server-docker",
+  "note": "No Docker daemon required to list tools; tools never invoked."
+ },
+ {
+  "name": "ssh",
+  "command": "npx -y @idletoaster/ssh-mcp-server@latest",
+  "homepage": "https://github.com/idletoaster/ssh-mcp-server"
+ },
+ {
+  "name": "windows-mcp",
+  "command": "uvx windows-mcp serve",
+  "homepage": "https://github.com/CursorTouch/Windows-MCP",
+  "note": "Windows-only server; expected to fail to start on the Linux audit host, listed as failed if so."
+ },
+ {
+  "name": "mobile-mcp",
+  "command": "npx -y @mobilenext/mobile-mcp@latest",
+  "homepage": "https://github.com/mobile-next/mobile-mcp"
+ },
+ {
+  "name": "ios-simulator",
+  "command": "npx -y ios-simulator-mcp",
+  "homepage": "https://github.com/joshuayoes/ios-simulator-mcp",
+  "note": "Requires macOS/Xcode tooling for tool calls; tools listed, never invoked."
+ },
+ {
+  "name": "godot",
+  "command": "npx -y @coding-solo/godot-mcp",
+  "homepage": "https://github.com/Coding-Solo/godot-mcp",
+  "note": "Godot binary not required to list tools; tools never invoked."
+ },
+ {
+  "name": "elevenlabs",
+  "command": "uvx elevenlabs-mcp",
+  "homepage": "https://pypi.org/project/elevenlabs-mcp/",
+  "env": {
+   "ELEVENLABS_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "pandoc",
+  "command": "uvx mcp-pandoc",
+  "homepage": "https://pypi.org/project/mcp-pandoc/"
+ },
+ {
+  "name": "jupyter",
+  "command": "uvx jupyter-mcp-server@latest",
+  "homepage": "https://github.com/datalayer/jupyter-mcp-server",
+  "env": {
+   "JUPYTER_URL": "http://localhost:8888",
+   "JUPYTER_TOKEN": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "run-python (Pydantic)",
+  "command": "uvx mcp-run-python stdio",
+  "homepage": "https://github.com/pydantic/mcp-run-python",
+  "note": "Requires Deno on PATH for tool calls; tools listed, never invoked."
+ },
+ {
+  "name": "serena",
+  "command": "uvx --from serena-agent serena start-mcp-server --context ide --project /tmp",
+  "homepage": "https://github.com/oraios/serena",
+  "note": "Audited with --context ide --project /tmp; only the activation tools are listed before a project is activated, so the score covers that surface."
+ },
+ {
+  "name": "browser-mcp",
+  "command": "npx -y @browsermcp/mcp@latest",
+  "homepage": "https://github.com/BrowserMCP/mcp"
+ },
+ {
+  "name": "gmail",
+  "command": "npx -y @gongrzhe/server-gmail-autoauth-mcp",
+  "homepage": "https://github.com/gongrzhe/server-gmail-autoauth-mcp",
+  "note": "Requires prior OAuth setup (~/.gmail-mcp) for tool calls; may fail startup without it, listed as failed if so."
+ },
+ {
+  "name": "google-calendar",
+  "command": "npx -y @cocal/google-calendar-mcp",
+  "homepage": "https://github.com/nspady/google-calendar-mcp",
+  "env": {
+   "GOOGLE_OAUTH_CREDENTIALS": "/tmp/mcp-score-placeholder-oauth.json"
+  },
+  "note": "Placeholder credentials path; may fail startup without a real OAuth file, listed as failed if so."
+ },
+ {
+  "name": "google-sheets",
+  "command": "uvx mcp-google-sheets@latest",
+  "homepage": "https://github.com/xing5/mcp-google-sheets",
+  "env": {
+   "SERVICE_ACCOUNT_PATH": "/tmp/mcp-score-placeholder-service-account.json",
+   "DRIVE_FOLDER_ID": "placeholder"
+  },
+  "note": "Placeholder service-account path; may fail startup without a real key file, listed as failed if so."
+ },
+ {
+  "name": "bigquery",
+  "command": "npx -y @ergut/mcp-bigquery-server --project-id placeholder-project",
+  "homepage": "https://github.com/ergut/mcp-bigquery-server",
+  "note": "Placeholder project id, no Google credentials; tools listed, never invoked."
+ },
+ {
+  "name": "clickhouse (official)",
+  "command": "uvx mcp-clickhouse",
+  "homepage": "https://github.com/ClickHouse/mcp-clickhouse",
+  "env": {
+   "CLICKHOUSE_HOST": "localhost",
+   "CLICKHOUSE_PORT": "8123",
+   "CLICKHOUSE_USER": "default",
+   "CLICKHOUSE_PASSWORD": "placeholder",
+   "CLICKHOUSE_SECURE": "false"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "snowflake",
+  "command": "uvx --from mcp-snowflake-server mcp_snowflake_server",
+  "homepage": "https://pypi.org/project/mcp-snowflake-server/",
+  "env": {
+   "SNOWFLAKE_ACCOUNT": "placeholder",
+   "SNOWFLAKE_USER": "audit@example.com",
+   "SNOWFLAKE_PASSWORD": "placeholder",
+   "SNOWFLAKE_DATABASE": "placeholder",
+   "SNOWFLAKE_SCHEMA": "PUBLIC",
+   "SNOWFLAKE_WAREHOUSE": "placeholder",
+   "SNOWFLAKE_ROLE": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "pulumi",
+  "command": "npx -y @pulumi/mcp-server@latest stdio",
+  "homepage": "https://github.com/pulumi/mcp-server",
+  "env": {
+   "PULUMI_ACCESS_TOKEN": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "monday",
+  "command": "npx -y @mondaydotcomorg/monday-api-mcp@latest -t placeholder",
+  "homepage": "https://github.com/mondaycom/mcp",
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "hubspot",
+  "command": "npx -y @hubspot/mcp-server",
+  "homepage": "https://www.npmjs.com/package/@hubspot/mcp-server",
+  "env": {
+   "PRIVATE_APP_ACCESS_TOKEN": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "coingecko",
+  "command": "npx -y @coingecko/coingecko-mcp@latest",
+  "homepage": "https://github.com/coingecko/coingecko-typescript/tree/main/packages/mcp-server",
+  "env": {
+   "COINGECKO_DEMO_API_KEY": "placeholder",
+   "COINGECKO_ENVIRONMENT": "demo"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "evm",
+  "command": "npx -y @mcpdotdirect/evm-mcp-server",
+  "homepage": "https://github.com/mcpdotdirect/evm-mcp-server"
+ },
+ {
+  "name": "weather",
+  "command": "npx -y @h1deya/mcp-server-weather",
+  "homepage": "https://github.com/hideya/mcp-server-weather-js"
+ },
+ {
+  "name": "pubmed",
+  "command": "npx -y @cyanheads/pubmed-mcp-server",
+  "homepage": "https://github.com/cyanheads/pubmed-mcp-server"
+ },
+ {
+  "name": "youtube",
+  "command": "npx -y @anaisbetts/mcp-youtube",
+  "homepage": "https://www.npmjs.com/package/@anaisbetts/mcp-youtube"
+ },
+ {
+  "name": "reddit",
+  "command": "npx -y reddit-mcp-server",
+  "homepage": "https://github.com/jordanburke/reddit-mcp-server",
+  "env": {
+   "REDDIT_CLIENT_ID": "placeholder",
+   "REDDIT_CLIENT_SECRET": "placeholder",
+   "REDDIT_USERNAME": "placeholder",
+   "REDDIT_PASSWORD": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "kagi",
+  "command": "uvx kagimcp",
+  "homepage": "https://github.com/kagisearch/kagi-mcp",
+  "env": {
+   "KAGI_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "brightdata",
+  "command": "npx -y @brightdata/mcp",
+  "homepage": "https://github.com/brightdata/brightdata-mcp",
+  "env": {
+   "API_TOKEN": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "deepl",
+  "command": "npx -y deepl-mcp-server",
+  "homepage": "https://github.com/DeepL/deepl-mcp-server",
+  "env": {
+   "DEEPL_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "amap",
+  "command": "npx -y @amap/amap-maps-mcp-server",
+  "homepage": "https://www.npmjs.com/package/@amap/amap-maps-mcp-server",
+  "env": {
+   "AMAP_MAPS_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "mem0",
+  "command": "npx -y @mem0/mcp-server",
+  "homepage": "https://www.npmjs.com/package/@mem0/mcp-server",
+  "env": {
+   "MEM0_API_KEY": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "milvus",
+  "command": "uvx mcp-server-milvus --milvus-uri http://localhost:19530",
+  "homepage": "https://github.com/zilliztech/mcp-server-milvus",
+  "note": "Placeholder local Milvus URI; no server contacted for tool listing, tools never invoked."
+ },
+ {
+  "name": "langfuse",
+  "command": "uvx langfuse-mcp",
+  "homepage": "https://github.com/avivsinai/langfuse-mcp",
+  "env": {
+   "LANGFUSE_PUBLIC_KEY": "pk-placeholder",
+   "LANGFUSE_SECRET_KEY": "sk-placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "resend",
+  "command": "npx -y resend-mcp",
+  "homepage": "https://github.com/resend/resend-mcp",
+  "env": {
+   "RESEND_API_KEY": "re_placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "twilio",
+  "command": "npx -y @twilio-alpha/mcp ACplaceholder/placeholder:placeholder",
+  "homepage": "https://www.npmjs.com/package/@twilio-alpha/mcp",
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked. Credentials passed in Twilio's documented ACCOUNT_SID/API_KEY:API_SECRET argument format."
+ },
+ {
+  "name": "upstash",
+  "command": "npx -y @upstash/mcp-server@latest --email audit@example.com --api-key placeholder",
+  "homepage": "https://github.com/upstash/mcp-server",
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "mapbox",
+  "command": "npx -y @mapbox/mcp-server",
+  "homepage": "https://github.com/mapbox/mcp-server",
+  "env": {
+   "MAPBOX_ACCESS_TOKEN": "pk.placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "circleci",
+  "command": "npx -y @circleci/mcp-server-circleci@latest",
+  "homepage": "https://github.com/CircleCI-Public/mcp-server-circleci",
+  "env": {
+   "CIRCLECI_TOKEN": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "microsoft-365",
+  "command": "npx -y @softeria/ms-365-mcp-server",
+  "homepage": "https://github.com/Softeria/ms-365-mcp-server",
+  "note": "Requires Microsoft OAuth login for tool calls; tools listed, never invoked."
+ },
+ {
+  "name": "gcloud (Google)",
+  "command": "npx -y @google-cloud/gcloud-mcp",
+  "homepage": "https://github.com/googleapis/gcloud-mcp",
+  "note": "Requires gcloud CLI/auth for tool calls; tools listed, never invoked."
+ },
+ {
+  "name": "bitwarden",
+  "command": "npx -y @bitwarden/mcp-server",
+  "homepage": "https://github.com/bitwarden/mcp-server",
+  "env": {
+   "BW_CLIENT_ID": "placeholder",
+   "BW_CLIENT_SECRET": "placeholder"
+  },
+  "note": "Audited with a placeholder credential so the server starts; tools were listed, never invoked."
+ },
+ {
+  "name": "aws-iac (AWS Labs)",
+  "command": "uvx awslabs.aws-iac-mcp-server@latest",
+  "homepage": "https://github.com/awslabs/mcp/tree/main/src/aws-iac-mcp-server",
+  "env": {
+   "AWS_REGION": "us-east-1",
+   "FASTMCP_LOG_LEVEL": "ERROR"
+  },
+  "note": "Successor to the yanked awslabs.cdk-mcp-server. No AWS credentials set; tools listed, never invoked."
  }
 ]

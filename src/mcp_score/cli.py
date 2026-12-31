@@ -11,7 +11,7 @@ import shlex
 import sys
 
 from . import __version__
-from .badge import badge_endpoint_json, badge_svg
+from .badge import BADGE_STYLES, badge_endpoint_json, badge_svg
 from .compare import (compare_reports, load_report, render_diff_markdown,
                       render_diff_text, render_side_by_side,
                       render_side_by_side_markdown)
@@ -82,8 +82,12 @@ def render_fixes(report: Report) -> str:
     return "\n".join(lines)
 
 
+PR_COMMENT_MARKER = "<!-- mcp-score -->"
+
+
 def render_markdown(report: Report) -> str:
-    lines = [f"## MCP Score: {report.score}/100 (grade {report.grade})", ""]
+    lines = [PR_COMMENT_MARKER,
+             f"## MCP Score: {report.score}/100 (grade {report.grade})", ""]
     lines.append(f"**{report.server_name}** {report.server_version} · "
                  f"{report.tool_count} tools · ~{report.token_estimate} tokens of context")
     lines.append("")
@@ -161,9 +165,11 @@ def _fetch(args: argparse.Namespace):
 def _write_badge(score: int, grade: str, server_name: str, args) -> int:
     output = args.output or ("mcp-score-badge.json" if args.format == "endpoint"
                              else "mcp-score-badge.svg")
-    content = (badge_endpoint_json(score, grade, label=args.label)
+    content = (badge_endpoint_json(score, grade, label=args.label,
+                                   style=getattr(args, "style", "flat"))
                if args.format == "endpoint"
-               else badge_svg(score, grade, label=args.label))
+               else badge_svg(score, grade, label=args.label,
+                              style=getattr(args, "style", "flat")))
     with open(output, "w", encoding="utf-8") as fh:
         fh.write(content)
     print(f"{server_name}: {score}/100 (grade {grade}) → {output}")
@@ -223,6 +229,8 @@ def main(argv: list[str] | None = None) -> int:
                        help="build the badge from a saved 'check --json' report "
                             "instead of auditing again")
     badge.add_argument("--label", default="MCP Score", help="badge label")
+    badge.add_argument("--style", choices=list(BADGE_STYLES), default="flat",
+                       help="badge style (shields.io styles)")
     badge.add_argument("--config", metavar="PATH",
                        help="config file (default: ./mcp-score.toml if present)")
 
@@ -237,7 +245,8 @@ def main(argv: list[str] | None = None) -> int:
                       help="overwrite existing scaffold files")
 
     sub.add_parser("serve", help="run MCP Score itself as an MCP server over stdio "
-                                  "(tools: score_server, score_tools, compare_scores)")
+                                  "(tools: score_server, score_tools, compare_scores, "
+                                  "compare_servers, leaderboard_lookup)")
 
     diff = sub.add_parser("diff", help="compare two scores: saved reports, or a "
                                        "baseline report vs a live audit (CI regression gate)")
@@ -284,6 +293,14 @@ def main(argv: list[str] | None = None) -> int:
                        help="also write a standalone HTML leaderboard page to PATH")
     board.add_argument("--title", default="MCP Score leaderboard", help="table title")
     board.add_argument("--timeout", type=float, default=30.0, help="seconds per request (default 30)")
+    board.add_argument("--jobs", type=int, default=4,
+                       help="parallel audits (default 4; 1 = sequential)")
+    board.add_argument("--cache-dir", metavar="PATH",
+                       help="cache successful audit reports here and reuse them")
+    board.add_argument("--cache-ttl-hours", type=float, default=24.0,
+                       help="reuse cached reports younger than this (default 24)")
+    board.add_argument("--refresh", action="store_true",
+                       help="ignore cached reports and re-audit everything")
 
     args = parser.parse_args(argv)
 
@@ -387,7 +404,11 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         try:
             if args.entries:
-                rows = score_entries(load_entries(args.entries), timeout=args.timeout)
+                rows = score_entries(load_entries(args.entries), timeout=args.timeout,
+                                     jobs=max(1, args.jobs),
+                                     cache_dir=args.cache_dir,
+                                     cache_ttl_hours=args.cache_ttl_hours,
+                                     refresh=args.refresh)
             else:
                 rows = rows_from_reports(args.reports_dir)
         except (OSError, ValueError) as exc:

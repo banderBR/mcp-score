@@ -309,6 +309,47 @@ def check_server(info: ServerInfo) -> Report:
                 "tell them apart.", code="doc.duplicate-description",
                 points=min(3.0, float(count - 1)),
                 fix="Give each tool a distinct description so agents can tell them apart."))
+    # Near-duplicate descriptions (v0.9.0): not identical, but so similar
+    # (token Jaccard >= 0.85) that agents still cannot tell the tools apart.
+    desc_tokens = []
+    for tool in tools:
+        desc = str(tool.get("description", "") or "").strip()
+        if len(desc) >= 40:
+            desc_tokens.append((str(tool.get("name", "")),
+                                set(re.findall(r"[a-z0-9]+", desc.lower()))))
+    near_pairs = []
+    for i in range(len(desc_tokens)):
+        for j in range(i + 1, len(desc_tokens)):
+            a, b = desc_tokens[i][1], desc_tokens[j][1]
+            if a and b and a != b and len(a & b) / len(a | b) >= 0.85:
+                near_pairs.append((desc_tokens[i][0], desc_tokens[j][0]))
+    if near_pairs:
+        penalty = min(2.0, 0.5 * len(near_pairs))
+        doc -= penalty
+        shown = ", ".join(f"{a} ~ {b}" for a, b in near_pairs[:4])
+        findings.append(Finding(
+            "warning", "documentation",
+            f"{len(near_pairs)} tool pair(s) have near-identical descriptions "
+            f"({shown}); agents pick between them by coin flip.",
+            code="doc.near-duplicate-description", points=penalty,
+            fix="Differentiate near-identical tool descriptions: say what makes each tool different and when to prefer it."))
+    # Parameter examples (v0.9.0): one aggregate info finding, no points —
+    # examples help agents a lot but their absence is not a defect per se.
+    if params_total >= 5:
+        with_examples = 0
+        for tool in tools:
+            schema = tool.get("inputSchema") or {}
+            for prop in (schema.get("properties") or {}).values():
+                if isinstance(prop, dict) and ("examples" in prop or "example" in prop):
+                    with_examples += 1
+        if with_examples / params_total < 0.2:
+            findings.append(Finding(
+                "info", "documentation",
+                f"Only {with_examples}/{params_total} parameters carry an "
+                "example value; examples are the cheapest way to stop agents "
+                "guessing formats.",
+                code="doc.no-parameter-examples",
+                fix="Add 'examples' to parameters whose format is not obvious (dates, ids, paths, query syntax)."))
     doc = max(min(doc, 30.0), 0.0)
 
     # ---- Schema quality (25) ------------------------------------------------
@@ -351,6 +392,14 @@ def check_server(info: ServerInfo) -> Report:
                                         "No 'required' list; agents must guess which parameters are mandatory.", name,
                                         code="schema.no-required",
                                         fix="Add a 'required' list naming the mandatory parameters."))
+            if len(props) >= 4 and set(schema.get("required") or []) >= set(props):
+                schema_score -= 0.5
+                findings.append(Finding(
+                    "warning", "schema",
+                    f"All {len(props)} parameters are required; agents must "
+                    "invent values for options they do not care about.", name,
+                    code="schema.all-required", points=0.5,
+                    fix="Make parameters with sensible defaults optional instead of required."))
             unknown_required = [r for r in (schema.get("required") or []) if r not in props]
             if unknown_required:
                 schema_score -= 1
@@ -414,6 +463,50 @@ def check_server(info: ServerInfo) -> Report:
                             name, code="schema.default-type-mismatch", points=0.5,
                             fix="Make defaults/examples match the declared parameter type."))
                         break
+                # Enum quality (v0.9.0): single-value, oversized, mixed-type,
+                # and boolean enums all mislead or bloat the tool list.
+                if isinstance(enum, list) and len(enum) == 1:
+                    schema_score -= 0.5
+                    findings.append(Finding(
+                        "warning", "schema",
+                        f"Parameter '{prop_name}' has a single-value enum; "
+                        "that is a constant, not a choice.", name,
+                        code="schema.single-value-enum", points=0.5,
+                        fix="Drop single-value enums; use a default or remove the parameter."))
+                if isinstance(enum, list) and len(enum) > 50:
+                    schema_score -= 0.5
+                    findings.append(Finding(
+                        "warning", "schema",
+                        f"Parameter '{prop_name}' enum lists {len(enum)} values; "
+                        "it bloats every request's context and agents still guess.",
+                        name, code="schema.huge-enum", points=0.5,
+                        fix="Replace huge enums with a pattern/format plus examples, or a lookup tool."))
+                if isinstance(enum, list) and len(enum) > 1:
+                    enum_types = {type(v).__name__ for v in enum}
+                    if len(enum_types) > 1:
+                        schema_score -= 0.5
+                        findings.append(Finding(
+                            "warning", "schema",
+                            f"Parameter '{prop_name}' enum mixes types "
+                            f"({', '.join(sorted(enum_types))}); clients validate inconsistently.",
+                            name, code="schema.mixed-type-enum", points=0.5,
+                            fix="Keep enum values one JSON type."))
+                if prop.get("type") == "boolean" and isinstance(enum, list) \
+                        and enum and all(isinstance(v, bool) for v in enum):
+                    schema_score -= 0.5
+                    findings.append(Finding(
+                        "warning", "schema",
+                        f"Parameter '{prop_name}' is a boolean with an enum; "
+                        "the enum adds nothing but context cost.", name,
+                        code="schema.boolean-enum", points=0.5,
+                        fix="Remove the enum from boolean parameters."))
+                if isinstance(enum, list) and enum and "type" not in prop:
+                    findings.append(Finding(
+                        "info", "schema",
+                        f"Parameter '{prop_name}' has an enum but no type; "
+                        "some clients render it as free text.", name,
+                        code="schema.enum-without-type",
+                        fix="Declare the parameter type alongside its enum."))
                 if "default" in prop and isinstance(enum, list) and enum \
                         and prop["default"] not in enum:
                     schema_score -= 0.5
@@ -441,6 +534,22 @@ def check_server(info: ServerInfo) -> Report:
                                     fix="Add tool annotations (readOnlyHint/destructiveHint/idempotentHint/openWorldHint) so clients can gate risky tools."))
         if isinstance(tool.get("outputSchema"), dict):
             output_schema += 1
+            out_schema = tool["outputSchema"]
+            if not out_schema.get("properties") \
+                    and "additionalProperties" not in out_schema:
+                schema_score -= 0.5
+                findings.append(Finding(
+                    "warning", "schema",
+                    "outputSchema declares no properties; agents cannot plan "
+                    "on the result shape.", name,
+                    code="schema.empty-output-schema", points=0.5,
+                    fix="Describe the result shape in outputSchema properties."))
+        else:
+            findings.append(Finding(
+                "info", "schema",
+                "No outputSchema; agents must guess the result shape.", name,
+                code="schema.no-output-schema", points=3 / n,
+                fix="Add an outputSchema describing the structured result."))
     schema_score += 10 * typed / n
     schema_score += 5 * constrained / n
     schema_score += 7 * annotated / n

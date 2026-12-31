@@ -23,32 +23,48 @@ def _color(score: int) -> str:
     return "#cf222e"      # red
 
 
-def badge_svg(score: int, grade: str, label: str = "MCP Score") -> str:
+BADGE_STYLES = ("flat", "flat-square", "plastic", "for-the-badge")
+
+
+def badge_svg(score: int, grade: str, label: str = "MCP Score",
+              style: str = "flat") -> str:
+    if style not in BADGE_STYLES:
+        raise ValueError(f"unknown badge style '{style}' "
+                         f"(choose from {', '.join(BADGE_STYLES)})")
     value = f"{score}/100 ({grade})"
+    height = 28 if style == "for-the-badge" else 20
+    font_size = 11 if style == "for-the-badge" else 11
+    if style == "for-the-badge":
+        label, value = label.upper(), value.upper()
     # Approximate text widths at 11px Verdana, like shields.io.
-    label_w = 7 + len(label) * 6
-    value_w = 7 + len(value) * 6
+    char_w = 7 if style == "for-the-badge" else 6
+    label_w = 7 + len(label) * char_w
+    value_w = 7 + len(value) * char_w
     total = label_w + value_w
     color = _color(score)
     label_e = html.escape(label)
     value_e = html.escape(value)
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{total}" height="20" role="img" aria-label="{label_e}: {value_e}">
-  <title>{label_e}: {value_e}</title>
+    rx = 0 if style in ("flat-square", "for-the-badge") else 3
+    gradient = "" if style in ("flat-square", "for-the-badge") else f"""
   <linearGradient id="s" x2="0" y2="100%">
     <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
-    <stop offset="1" stop-opacity=".1"/>
-  </linearGradient>
-  <clipPath id="r"><rect width="{total}" height="20" rx="3" fill="#fff"/></clipPath>
+    <stop offset="1" stop-opacity="{'.3' if style == 'plastic' else '.1'}"/>
+  </linearGradient>"""
+    overlay = "" if style in ("flat-square", "for-the-badge") else f"""
+    <rect width="{total}" height="{height}" fill="url(#s)"/>"""
+    text_y = height // 2 + 4
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{total}" height="{height}" role="img" aria-label="{label_e}: {value_e}">
+  <title>{label_e}: {value_e}</title>{gradient}
+  <clipPath id="r"><rect width="{total}" height="{height}" rx="{rx}" fill="#fff"/></clipPath>
   <g clip-path="url(#r)">
-    <rect width="{label_w}" height="20" fill="#555"/>
-    <rect x="{label_w}" width="{value_w}" height="20" fill="{color}"/>
-    <rect width="{total}" height="20" fill="url(#s)"/>
+    <rect width="{label_w}" height="{height}" fill="#555"/>
+    <rect x="{label_w}" width="{value_w}" height="{height}" fill="{color}"/>{overlay}
   </g>
-  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
-    <text x="{label_w / 2}" y="15" fill="#010101" fill-opacity=".3">{label_e}</text>
-    <text x="{label_w / 2}" y="14">{label_e}</text>
-    <text x="{label_w + value_w / 2}" y="15" fill="#010101" fill-opacity=".3">{value_e}</text>
-    <text x="{label_w + value_w / 2}" y="14">{value_e}</text>
+  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="{font_size}">
+    <text x="{label_w / 2}" y="{text_y + 1}" fill="#010101" fill-opacity=".3">{label_e}</text>
+    <text x="{label_w / 2}" y="{text_y}">{label_e}</text>
+    <text x="{label_w + value_w / 2}" y="{text_y + 1}" fill="#010101" fill-opacity=".3">{value_e}</text>
+    <text x="{label_w + value_w / 2}" y="{text_y}">{value_e}</text>
   </g>
 </svg>
 """
@@ -67,19 +83,26 @@ def _shields_color(score: int) -> str:
     return "red"
 
 
-def badge_endpoint(score: int, grade: str, label: str = "MCP Score") -> dict:
+def badge_endpoint(score: int, grade: str, label: str = "MCP Score",
+                   style: str = "flat") -> dict:
     """shields.io endpoint payload: {schemaVersion, label, message, color}.
 
     Serve or commit this JSON and reference it as
     ``https://img.shields.io/endpoint?url=<url-encoded-json-url>``.
     """
+    if style not in BADGE_STYLES:
+        raise ValueError(f"unknown badge style '{style}' "
+                         f"(choose from {', '.join(BADGE_STYLES)})")
     return {
         "schemaVersion": 1,
         "label": label,
         "message": f"{score}/100 ({grade})",
         "color": _shields_color(score),
+        "style": style,
     }
 
 
-def badge_endpoint_json(score: int, grade: str, label: str = "MCP Score") -> str:
-    return json.dumps(badge_endpoint(score, grade, label=label), indent=2) + "\n"
+def badge_endpoint_json(score: int, grade: str, label: str = "MCP Score",
+                        style: str = "flat") -> str:
+    return json.dumps(badge_endpoint(score, grade, label=label, style=style),
+                      indent=2) + "\n"

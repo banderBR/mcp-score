@@ -7,6 +7,8 @@ Tools:
   - ``score_server``: audit a server by stdio command line or HTTP endpoint.
   - ``score_tools``: audit a tool list supplied directly as JSON.
   - ``compare_scores``: score two tool lists (before/after) and return deltas.
+  - ``compare_servers``: audit two live servers and compare them side by side.
+  - ``leaderboard_lookup``: look a server up in the bundled leaderboard snapshot.
 
 Zero dependencies, standard library only. Note that ``score_server`` starts
 the command it is given, exactly like the CLI does; only point it at servers
@@ -24,15 +26,21 @@ from . import __version__
 from .checker import KNOWN_PROTOCOL_VERSIONS, check_server
 from .compare import compare_reports
 from .client import PROTOCOL_VERSION, MCPClientError, ServerInfo, fetch_server_info
+from .leaderboard_data import ENTRIES as LEADERBOARD_ENTRIES
+from .leaderboard_data import GENERATED as LEADERBOARD_GENERATED
+from .leaderboard_data import MEAN as LEADERBOARD_MEAN
+from .leaderboard_data import MEDIAN as LEADERBOARD_MEDIAN
 
 SERVER_INFO = {"name": "mcp-score", "version": __version__}
 INSTRUCTIONS = (
     "Use score_server to audit an MCP server by its stdio command line or HTTP "
     "endpoint, or score_tools to audit a tool list you already have as JSON. "
-    "Use compare_scores to see how a tool-list change moved the score. "
-    "All return a score out of 100 across documentation, schema quality, "
-    "security, and spec compliance, with findings you can act on. Auditing "
-    "never invokes the audited server's tools."
+    "Use compare_scores to see how a tool-list change moved the score, "
+    "compare_servers to audit two live servers side by side, and "
+    "leaderboard_lookup to see how a known server ranked in the bundled "
+    "leaderboard snapshot. All audits return a score out of 100 across "
+    "documentation, schema quality, security, and spec compliance, with "
+    "findings you can act on. Auditing never invokes the audited server's tools."
 )
 
 TOOLS = [
@@ -43,7 +51,7 @@ TOOLS = [
             "Audit an MCP server and return its quality and security score out of 100, "
             "with per-category points and findings. Provide exactly one of 'command' "
             "(a stdio server command line, started locally) or 'url' (a Streamable "
-            "HTTP endpoint). The audited server's tools are listed, never invoked."
+            "endpoint address). The audited server's tools are listed, never invoked."
         ),
         "inputSchema": {
             "type": "object",
@@ -52,12 +60,14 @@ TOOLS = [
                     "type": "string",
                     "description": "Stdio server command line, e.g. 'npx -y @modelcontextprotocol/server-filesystem /tmp'.",
                     "maxLength": 2000,
+                    "examples": ["npx -y @modelcontextprotocol/server-filesystem /tmp"],
                 },
                 "url": {
                     "type": "string",
-                    "description": "Streamable HTTP endpoint of the server to audit.",
+                    "description": "Streamable endpoint address of the server to audit.",
                     "format": "uri",
                     "maxLength": 2000,
+                    "examples": ["https://example.com/mcp"],
                 },
                 "timeout_seconds": {
                     "type": "number",
@@ -177,6 +187,109 @@ TOOLS = [
         "annotations": {"readOnlyHint": True, "destructiveHint": False,
                         "idempotentHint": True, "openWorldHint": False},
     },
+    {
+        "name": "compare_servers",
+        "title": "Compare two live MCP servers",
+        "description": (
+            "Audit two live MCP servers and compare them side by side: overall "
+            "score, per-category points, tool counts, context cost, and "
+            "which one leads. Give each side exactly one of its command line "
+            "(started locally over stdio) or its endpoint address. Listed "
+            "tools are graded, never invoked."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "command_a": {
+                    "type": "string",
+                    "description": "Stdio command line for the first server.",
+                    "maxLength": 2000,
+                    "examples": ["python -m my_server"],
+                },
+                "url_a": {
+                    "type": "string",
+                    "description": "Streamable endpoint address of the first server.",
+                    "format": "uri",
+                    "maxLength": 2000,
+                },
+                "command_b": {
+                    "type": "string",
+                    "description": "Stdio command line for the second server.",
+                    "maxLength": 2000,
+                },
+                "url_b": {
+                    "type": "string",
+                    "description": "Streamable endpoint address of the second server.",
+                    "format": "uri",
+                    "maxLength": 2000,
+                },
+                "timeout_seconds": {
+                    "type": "number",
+                    "description": "Seconds to wait for each protocol reply.",
+                    "minimum": 1,
+                    "maximum": 120,
+                    "default": 30,
+                },
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "scoreDelta": {"type": "integer",
+                               "description": "Second server minus first, -100 to 100."},
+                "leader": {"type": "string",
+                           "description": "Name of the higher-scoring server, or 'tie'."},
+            },
+            "required": ["scoreDelta", "leader"],
+        },
+        "annotations": {"readOnlyHint": False, "destructiveHint": False,
+                        "idempotentHint": True, "openWorldHint": True},
+    },
+    {
+        "name": "leaderboard_lookup",
+        "title": "Look up the MCP Score leaderboard",
+        "description": (
+            "Look a server up in the bundled MCP Score leaderboard snapshot of "
+            "popular servers audited live, or get the snapshot summary with "
+            "the top and bottom ranks when no name is given. Matching is a "
+            "case-insensitive substring search over server names."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Server name or substring to look up; omit for the summary.",
+                    "maxLength": 200,
+                    "examples": ["filesystem"],
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "Maximum matches to return.",
+                    "minimum": 1,
+                    "maximum": 25,
+                    "default": 5,
+                },
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        "outputSchema": {
+            "type": "object",
+            "properties": {
+                "found": {"type": "boolean",
+                          "description": "Whether at least one entry matched."},
+                "results": {"type": "array",
+                            "description": "Matching leaderboard entries.",
+                            "items": {"type": "object"}},
+            },
+            "required": ["found", "results"],
+        },
+        "annotations": {"readOnlyHint": True, "destructiveHint": False,
+                        "idempotentHint": True, "openWorldHint": False},
+    },
 ]
 
 
@@ -257,6 +370,60 @@ def _call_compare_scores(args: dict) -> dict:
     return _tool_result(compare_reports(before, after))
 
 
+def _call_compare_servers(args: dict) -> dict:
+    timeout = args.get("timeout_seconds", 30)
+    if not isinstance(timeout, (int, float)) or not 1 <= timeout <= 120:
+        return _tool_result(
+            {"error": "timeout_seconds must be a number between 1 and 120"}, is_error=True)
+    reports = {}
+    for side in ("a", "b"):
+        command = args.get(f"command_{side}")
+        url = args.get(f"url_{side}")
+        if bool(command) == bool(url):
+            return _tool_result(
+                {"error": f"provide exactly one of 'command_{side}' or 'url_{side}'"},
+                is_error=True)
+        try:
+            info = fetch_server_info(
+                command=shlex.split(command) if command else None,
+                url=url, timeout=float(timeout))
+        except MCPClientError as exc:
+            return _tool_result({"error": f"server {side}: {exc}"}, is_error=True)
+        reports[side] = check_server(info).to_dict()
+    delta = compare_reports(reports["a"], reports["b"])
+    name_a = (reports["a"].get("server") or {}).get("name", "a")
+    name_b = (reports["b"].get("server") or {}).get("name", "b")
+    leader = "tie" if delta["scoreDelta"] == 0 else (
+        name_b if delta["scoreDelta"] > 0 else name_a)
+    return _tool_result({"a": reports["a"], "b": reports["b"],
+                         "delta": delta, "scoreDelta": delta["scoreDelta"],
+                         "leader": leader})
+
+
+def _call_leaderboard_lookup(args: dict) -> dict:
+    name = str(args.get("name") or "").strip().lower()
+    limit = args.get("limit", 5)
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 25:
+        return _tool_result(
+            {"error": "limit must be an integer between 1 and 25"}, is_error=True)
+    summary = {
+        "generated": LEADERBOARD_GENERATED,
+        "servers": len(LEADERBOARD_ENTRIES),
+        "median": LEADERBOARD_MEDIAN,
+        "mean": LEADERBOARD_MEAN,
+    }
+    if not name:
+        return _tool_result({
+            "found": bool(LEADERBOARD_ENTRIES),
+            "summary": summary,
+            "results": LEADERBOARD_ENTRIES[:limit],
+            "bottom": LEADERBOARD_ENTRIES[-limit:],
+        })
+    matches = [e for e in LEADERBOARD_ENTRIES if name in e["name"].lower()]
+    return _tool_result({"found": bool(matches), "summary": summary,
+                         "results": matches[:limit]})
+
+
 def handle_message(msg: dict) -> dict | None:
     """Handle one JSON-RPC message; return the reply, or None for notifications."""
     method = msg.get("method")
@@ -290,6 +457,10 @@ def handle_message(msg: dict) -> dict | None:
             return _result(req_id, _call_score_tools(args))
         if name == "compare_scores":
             return _result(req_id, _call_compare_scores(args))
+        if name == "compare_servers":
+            return _result(req_id, _call_compare_servers(args))
+        if name == "leaderboard_lookup":
+            return _result(req_id, _call_leaderboard_lookup(args))
         return _error(req_id, -32602, f"unknown tool: {name}")
     return _error(req_id, -32601, f"method not found: {method}")
 

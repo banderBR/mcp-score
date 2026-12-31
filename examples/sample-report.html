@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP Score — secure-filesystem-server 2.6.0</title>
+<style>
+  :root {
+    --bg: #f6f8fa; --card: #ffffff; --text: #1f2328; --muted: #59636e;
+    --border: #d8dee4; --track: #eaeef2; --chip: #eaeef2;
+    --error: #cf222e; --warning: #bf8700; --info: #8b949e; --link: #0969da;
+    --grade: #57ab5a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --card: #161b22; --text: #e6edf3; --muted: #8b949e;
+      --border: #30363d; --track: #21262d; --chip: #21262d;
+      --error: #f85149; --warning: #d29922; --link: #58a6ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         margin: 0; padding: 2rem 1rem; background: var(--bg); color: var(--text); }
+  main { max-width: 820px; margin: 0 auto; background: var(--card);
+          border: 1px solid var(--border); border-radius: 1rem;
+          padding: 2rem; box-shadow: 0 8px 32px rgba(0,0,0,.12); }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: .9rem; margin: 0 0 1.25rem; }
+  .hero { display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; }
+  .ring { width: 160px; height: 160px; flex: none; }
+  .ring-score { font-size: 2.6rem; font-weight: 800; fill: var(--grade); }
+  .ring-grade { font-size: .95rem; fill: var(--muted); }
+  .score-line { font-size: 1.1rem; font-weight: 700; color: var(--grade); margin: 0 0 .75rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .chip { background: var(--chip); border: 1px solid var(--border);
+           border-radius: 999px; padding: .2rem .7rem; font-size: .85rem; }
+  .cats { flex: 1; min-width: 260px; }
+  .cat { display: flex; align-items: center; gap: .75rem; margin: .55rem 0; }
+  .cat-name { width: 10rem; }
+  .bar { flex: 1; height: .8rem; background: var(--track); border-radius: .4rem; overflow: hidden; }
+  .fill { display: block; height: 100%; background: var(--grade); border-radius: .4rem; }
+  .cat-score { width: 4rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .cat-pct { width: 3rem; text-align: right; color: var(--muted);
+              font-variant-numeric: tabular-nums; }
+  h2 { font-size: 1.15rem; margin-top: 2rem; }
+  h3.sev { font-size: 1rem; margin: 1.25rem 0 .4rem; }
+  h3.sev.error { color: var(--error); }
+  h3.sev.warning { color: var(--warning); }
+  h3.sev.info { color: var(--muted); }
+  ul { list-style: none; padding: 0; margin: 0; }
+  .finding { padding: .5rem .7rem; border-left: 3px solid var(--border);
+              margin: .35rem 0; background: var(--bg);
+              border-radius: 0 .4rem .4rem 0; overflow-wrap: anywhere; }
+  .finding.error { border-left-color: var(--error); }
+  .finding.warning { border-left-color: var(--warning); }
+  .finding.info { color: var(--muted); }
+  .finding.fix { border-left-color: var(--grade); }
+  .code { color: var(--muted); font-size: .82rem; }
+  code { background: var(--chip); padding: .05rem .3rem; border-radius: .3rem; }
+  footer { color: var(--muted); font-size: .85rem; margin-top: 2.5rem; }
+  footer a { color: var(--link); }
+  @media (max-width: 560px) {
+    main { padding: 1.25rem; }
+    .cat-name { width: 7.5rem; }
+    .hero { justify-content: center; text-align: center; }
+    .chips { justify-content: center; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>MCP Score — secure-filesystem-server 2.6.0</h1>
+  <p class="meta">transport: stdio · protocol: 2025-03-26</p>
+  <div class="hero">
+    <svg class="ring" viewBox="0 0 128 128" role="img"
+  aria-label="Score 81 of 100, grade B">
+  <circle cx="64" cy="64" r="52" fill="none" stroke="var(--track)" stroke-width="12"/>
+  <circle cx="64" cy="64" r="52" fill="none" stroke="#57ab5a" stroke-width="12"
+    stroke-linecap="round" stroke-dasharray="264.6 326.7"
+    transform="rotate(-90 64 64)"/>
+  <text x="64" y="62" text-anchor="middle" class="ring-score">81</text>
+  <text x="64" y="84" text-anchor="middle" class="ring-grade">grade B</text>
+</svg>
+    <div class="cats">
+      <p class="score-line">81/100 · grade B</p>
+      <div class="cat"><span class="cat-name">Documentation</span><span class="bar"><span class="fill" style="width:80%"></span></span><span class="cat-score">24/30</span><span class="cat-pct">80%</span></div>
+<div class="cat"><span class="cat-name">Schema quality</span><span class="bar"><span class="fill" style="width:86%"></span></span><span class="cat-score">21.4/25</span><span class="cat-pct">86%</span></div>
+<div class="cat"><span class="cat-name">Security</span><span class="bar"><span class="fill" style="width:70%"></span></span><span class="cat-score">21/30</span><span class="cat-pct">70%</span></div>
+<div class="cat"><span class="cat-name">Spec compliance</span><span class="bar"><span class="fill" style="width:100%"></span></span><span class="cat-score">15/15</span><span class="cat-pct">100%</span></div>
+      <div class="chips" style="margin-top:1rem"><span class="chip">18 tools</span><span class="chip">0 prompts</span><span class="chip">0 resources</span><span class="chip">~3188 tokens of context</span><span class="chip">18/18 annotated (100%)</span><span class="chip">readOnly 10 · destructive 5 · openWorld 0</span></div>
+    </div>
+  </div>
+  <h2>Findings (37)</h2>
+<h3 class="sev warning">Warnings (1)</h3>
+<ul>
+<li class="finding warning"><span class="icon">⚠</span> <strong>warning</strong>: No server instructions provided in initialize response. <span class="code">doc.no-instructions</span></li>
+</ul>
+<h3 class="sev info">Info (36)</h3>
+<ul>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong>: Only 0/32 parameters carry an example value; examples are the cheapest way to stop agents guessing formats. <span class="code">doc.no-parameter-examples</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>read_file</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>read_text_file</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>read_media_file</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>read_multiple_files</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>write_file</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>append_file</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>edit_file</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>create_directory</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>list_directory</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>list_directory_with_sizes</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>directory_tree</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>move_file</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>copy_file</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>delete_file</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>delete_directory</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>search_files</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>get_file_info</code>: inputSchema does not set additionalProperties: false; hallucinated parameters are accepted silently. <span class="code">schema.additional-properties</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>read_file</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>read_text_file</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>read_media_file</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>write_file</code>: Capability: file writing (annotated, so clients can gate it).</li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>write_file</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>append_file</code>: Capability: file writing (annotated, so clients can gate it).</li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>append_file</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>edit_file</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>create_directory</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>list_directory</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>list_directory_with_sizes</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>directory_tree</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>delete_file</code>: Capability: file deletion (annotated, so clients can gate it).</li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>delete_file</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>delete_directory</code>: Capability: file deletion (annotated, so clients can gate it).</li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>delete_directory</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>search_files</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+<li class="finding info"><span class="icon">·</span> <strong>info</strong> <code>get_file_info</code>: Parameter &#x27;path&#x27; is an unconstrained string; validate paths/queries server-side. <span class="code">security.unconstrained-string</span></li>
+</ul>
+  <h2>How to raise the score</h2>
+  <ul>
+<li class="finding fix"><strong>+~7 pts</strong> (14 finding(s)): Constrain path/file/query parameters (pattern/enum/format/maxLength) and validate server-side. <span class="code">read_file, read_text_file, read_media_file, write_file…</span></li>
+<li class="finding fix"><strong>+~6 pts</strong> (1 finding(s)): Add server instructions to the initialize response explaining what the server is for and how to use its tools.</li>
+  </ul>
+
+  <footer>Generated 2026-12-31 · Audited with
+  <a href="https://github.com/banderBR/mcp-score">MCP Score</a> — scores grade
+  documentation, schema quality, security annotations, and spec compliance.
+  A high score is not a runtime safety guarantee.</footer>
+</main>
+</body>
+</html>

@@ -50,3 +50,9 @@ mcp-score badge --from-report report.json --format endpoint
 
 Colors follow the grade thresholds: brightgreen ≥ 90, green ≥ 80,
 yellow ≥ 70, orange ≥ 55, red below.
+
+## Styles
+
+`--style flat|flat-square|plastic|for-the-badge` (shields.io styles) works
+for both the offline SVG and the endpoint JSON, and as the Action's
+`badge-style` input.

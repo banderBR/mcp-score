@@ -7,6 +7,7 @@ No third-party dependencies — standard library only.
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import subprocess
@@ -16,7 +17,7 @@ import urllib.request
 from dataclasses import dataclass, field
 
 PROTOCOL_VERSION = "2025-03-26"
-CLIENT_INFO = {"name": "mcp-score", "version": "0.8.0"}
+CLIENT_INFO = {"name": "mcp-score", "version": "0.9.0"}
 
 
 class MCPClientError(Exception):
@@ -151,7 +152,10 @@ class _HttpTransport:
         self.url = url
         self.timeout = timeout
         self.headers = {"Content-Type": "application/json",
-                        "Accept": "application/json, text/event-stream"}
+                        "Accept": "application/json, text/event-stream",
+                        # Identify ourselves: some endpoints 403 the default
+                        # urllib user agent as bot traffic.
+                        "User-Agent": f"mcp-score/{CLIENT_INFO['version']}"}
         if headers:
             self.headers.update(headers)
         self.session_id: str | None = None
@@ -167,9 +171,12 @@ class _HttpTransport:
                 body = resp.read().decode("utf-8", "replace")
                 return resp.status, dict(resp.headers), body
         except urllib.error.HTTPError as exc:
-            body = exc.read().decode("utf-8", "replace")
+            try:
+                body = exc.read().decode("utf-8", "replace")
+            except (http.client.HTTPException, OSError):
+                body = ""
             return exc.code, dict(exc.headers or {}), body
-        except (urllib.error.URLError, OSError) as exc:
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
             raise MCPClientError(f"cannot reach {self.url}: {exc}") from exc
 
     def send(self, message: dict) -> None:

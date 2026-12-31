@@ -1,6 +1,45 @@
 # Changelog
 
-## 0.8.0 — Unreleased
+## 0.9.0 — Unreleased
+
+- **Bigger leaderboard**: the leaderboard grows from 60 to **128 popular MCP servers audited
+  live** (98 scored, 30 listed as failures with real errors — auth-gated
+  remotes, platform-only servers, startup crashes). Median 72, mean 71.3,
+  grades A×4 · B×25 · C×29 · D×29 · F×11; only 4 of 98 reach the A band
+  (serena 96 on its pre-activation surface, browser-mcp 92,
+  sequential-thinking 91, pinecone 90). Re-auditing the original 60 under
+  the new rules moved 12 scores, mostly −1/−2 (antv-chart 90→89 leaves
+  the A band; xcodebuild 84→72 is an upstream change).
+- Leaderboard audits run in parallel (`--jobs`, default 4) with an optional
+  report cache (`--cache-dir`, `--cache-ttl-hours`, `--refresh`; credential
+  values are never written to the cache). The table now opens with
+  median/mean/grade-distribution stats and lists each server's biggest
+  single win; the HTML page gains stat cards, findings counts, and a
+  top-fix column.
+- HTML report redesign: grade ring, stat chips (tools, context cost,
+  annotation coverage), category bars with percentages, findings grouped
+  by severity with counts and rule codes, ranked fixes, light/dark via
+  `prefers-color-scheme`. Still one self-contained file, no scripts.
+  Sample: `examples/sample-report.html` (official filesystem server).
+- New checks: near-duplicate tool descriptions
+  (`doc.near-duplicate-description`), parameter-example coverage
+  (`doc.no-parameter-examples`, info), enum quality
+  (`schema.single-value-enum`, `schema.huge-enum`, `schema.mixed-type-enum`,
+  `schema.boolean-enum`, `schema.enum-without-type`),
+  `schema.all-required`, and output-schema presence/shape
+  (`schema.no-output-schema`, `schema.empty-output-schema`).
+- MCP-server mode gains two tools: `compare_servers` (audit two live
+  servers side by side) and `leaderboard_lookup` (bundled leaderboard
+  snapshot: rank/score lookup or median/top/bottom summary).
+- Badge styles: `--style flat|flat-square|plastic|for-the-badge` for the
+  SVG and shields endpoint badges, plus the Action's `badge-style` input.
+- Sticky PR comments: the Action's `comment` input now updates the same
+  MCP Score comment in place (identified by a `<!-- mcp-score -->` marker
+  in the Markdown report/diff) instead of posting a new one per push.
+- 131 tests (18 new), still zero dependencies. MCP Score scores itself
+  100/100 (A) with zero findings.
+
+## 0.8.0 — 2026-12-31
 
 - Gate presets and per-category floors: `check --preset strict|balanced|lenient`
   bundles an overall minimum with category floors (strict = 90 overall,

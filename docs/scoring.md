@@ -109,3 +109,19 @@ scoring-feedback issue with the report; calibration feedback is welcome.
 - `security.excessive-permissions`: more than half of ≥3 tools are
   `destructiveHint` (−2). `security.all-open-world` (info): every one of
   ≥5 tools is `openWorldHint`.
+
+## v0.9.0 rules
+
+- `doc.near-duplicate-description`: tool description pairs with token
+  similarity ≥ 0.85 (not identical, but agents still cannot tell them
+  apart) (−0.5 per pair, capped at −2).
+- `doc.no-parameter-examples` (info): fewer than 20% of ≥5 parameters
+  carry an `examples` value.
+- Enum quality: `schema.single-value-enum`, `schema.huge-enum` (>50
+  values), `schema.mixed-type-enum`, and `schema.boolean-enum` (−0.5
+  each); `schema.enum-without-type` (info).
+- `schema.all-required`: every one of ≥4 parameters is required (−0.5) —
+  agents must invent values for options they do not care about.
+- `schema.no-output-schema` (info, points shown): no `outputSchema`, so
+  agents guess the result shape. `schema.empty-output-schema` (−0.5):
+  an `outputSchema` with no properties describes nothing.

@@ -1,6 +1,6 @@
 """MCP Score — quality and security checker for Model Context Protocol servers."""
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 from .badge import badge_endpoint, badge_svg  # noqa: E402,F401
 from .checker import check_server, score_report  # noqa: E402,F401

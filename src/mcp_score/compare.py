@@ -111,6 +111,7 @@ def render_diff_text(diff: dict) -> str:
 def render_diff_markdown(diff: dict) -> str:
     arrow = "▲" if diff["scoreDelta"] > 0 else ("▼" if diff["scoreDelta"] < 0 else "■")
     lines = [
+        "<!-- mcp-score -->",
         f"## MCP Score: {diff['before']['score']}/100 → {diff['after']['score']}/100 "
         f"({arrow} {_signed(diff['scoreDelta'])}, grade {diff['after']['grade']})",
         "",

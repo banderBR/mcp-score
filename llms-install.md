@@ -2,7 +2,7 @@
 
 MCP Score audits MCP servers and returns a quality and security score out
 of 100. It runs as an MCP server over stdio (`mcp-score serve`) with tools
-`score_server`, `score_tools`, and `compare_scores`. Zero dependencies,
+`score_server`, `score_tools`, `compare_scores`, `compare_servers`, and `leaderboard_lookup`. Zero dependencies,
 Python 3.10+, MIT.
 
 ## Install

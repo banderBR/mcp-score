@@ -31,7 +31,7 @@ inputs:
     required: false
     default: ""
   comment:
-    description: "Post the Markdown report as a PR comment (true/false)"
+    description: "Post the Markdown report as a sticky PR comment, updated in place on re-runs (true/false)"
     required: false
     default: "false"
   baseline-path:
@@ -58,6 +58,10 @@ inputs:
     description: "If set, write a JUnit XML report to this path (CI test reporters)"
     required: false
     default: ""
+  badge-style:
+    description: "Badge style: flat, flat-square, plastic, or for-the-badge"
+    required: false
+    default: "flat"
   github-token:
     description: "Token used for the PR comment"
     required: false
@@ -98,6 +102,7 @@ runs:
         INPUT_HISTORY_PATH: ${{ inputs.history-path }}
         INPUT_SARIF_PATH: ${{ inputs.sarif-path }}
         INPUT_JUNIT_PATH: ${{ inputs.junit-path }}
+        INPUT_BADGE_STYLE: ${{ inputs.badge-style }}
       run: |
         set -euo pipefail
         args=()
@@ -125,10 +130,10 @@ runs:
           mcp-score check "${args[@]}" --junit "$INPUT_JUNIT_PATH" --min-score "$INPUT_MIN_SCORE" > /dev/null || true
         fi
         if [ -n "$INPUT_BADGE_PATH" ]; then
-          mcp-score badge --from-report mcp-score-report.json --output "$INPUT_BADGE_PATH"
+          mcp-score badge --from-report mcp-score-report.json --style "$INPUT_BADGE_STYLE" --output "$INPUT_BADGE_PATH"
         fi
         if [ -n "$INPUT_BADGE_ENDPOINT_PATH" ]; then
-          mcp-score badge --from-report mcp-score-report.json --format endpoint --output "$INPUT_BADGE_ENDPOINT_PATH"
+          mcp-score badge --from-report mcp-score-report.json --format endpoint --style "$INPUT_BADGE_STYLE" --output "$INPUT_BADGE_ENDPOINT_PATH"
         fi
         if [ -n "$INPUT_BASELINE_PATH" ]; then
           mcp-score diff "$INPUT_BASELINE_PATH" mcp-score-report.json --max-drop "$INPUT_MAX_DROP"
@@ -147,9 +152,21 @@ runs:
           # Re-audit with gates only; exit 2 from the CLI fails the job.
           mcp-score check "${args[@]}" "${gate_args[@]}" > /dev/null
         fi
-    - name: Comment on PR
+    - name: Comment on PR (sticky)
       if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
-      run: gh pr comment "${{ github.event.pull_request.number }}" --body-file mcp-score-report.md
+      run: |
+        # Update the existing MCP Score comment in place (identified by the
+        # <!-- mcp-score --> marker) instead of spamming a new one per push.
+        pr="${{ github.event.pull_request.number }}"
+        existing=$(gh api "repos/${{ github.repository }}/issues/$pr/comments" --paginate \
+          --jq '[.[] | select(.body | contains("<!-- mcp-score -->"))][0].id // empty')
+        if [ -n "$existing" ]; then
+          gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$existing" \
+            -F body=@mcp-score-report.md > /dev/null
+          echo "Updated MCP Score comment $existing"
+        else
+          gh pr comment "$pr" --body-file mcp-score-report.md
+        fi

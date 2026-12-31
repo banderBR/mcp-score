@@ -18,6 +18,9 @@ Zero dependencies. Pure Python standard library. Works over stdio and
 Streamable HTTP, as a CLI, a GitHub Action, a README badge, and — since
 v0.2.0 — as an MCP server your agent can call itself.
 
+**We audited 128 popular MCP servers live: 98 scored, median 72, only 4
+in the A band.** Full table: [`examples/LEADERBOARD.md`](examples/LEADERBOARD.md).
+
 ## Why
 
 [Model Context Protocol](https://modelcontextprotocol.io) servers are being
@@ -41,7 +44,8 @@ mcp-score check --url https://example.com/mcp
 mcp-score check --command "python -m my_server" --json
 mcp-score check --command "python -m my_server" --min-score 80   # exit 2 below 80
 
-# Shareable standalone HTML report (no external assets)
+# Shareable standalone HTML report: grade ring, findings grouped by
+# severity, light/dark, no external assets (sample: examples/sample-report.html)
 mcp-score check --command "python -m my_server" --html report.html
 
 # Ranked fixes: what to change first to raise the score
@@ -117,8 +121,8 @@ leaderboard live in [`examples/`](examples/).
 
 | Category | Points | What is measured |
 |---|---:|---|
-| Documentation | 30 | Server instructions, a description on every tool, descriptions long enough to say what/when/side-effects, documented parameters, no copy-pasted or bloated descriptions |
-| Schema quality | 25 | Typed parameters, constraints (`enum`, `minimum`, `pattern`, `default`, …), `required` lists that name real parameters, array `items` schemas, tool annotations, `outputSchema` |
+| Documentation | 30 | Server instructions, a description on every tool, descriptions long enough to say what/when/side-effects, documented parameters, no copy-pasted, near-identical, or bloated descriptions, parameter examples |
+| Schema quality | 25 | Typed parameters, constraints (`enum`, `minimum`, `pattern`, `default`, …), enum quality (no single-value, oversized, mixed-type, or boolean enums), `required` lists that name real parameters without making everything mandatory, array `items` schemas, tool annotations, `outputSchema` with a real result shape |
 | Security | 30 | Dangerous capabilities (command execution, file deletion/writing, network, credentials, DB mutation), whether they are annotated so clients can gate them, misleading annotations (`readOnlyHint`/`openWorldHint`/`destructiveHint` that contradict the tool's own text), contradictory annotations, instruction-steering language in descriptions (prompt injection, tool poisoning, exfiltration steering), download-and-run instructions (`curl … | sh`), unpinned install instructions (`@latest`), excessive destructive permissions, invisible/bidi characters hiding instructions, credential-shaped schema defaults, unconstrained command/SQL, URL/host (SSRF), and path parameters, credential parameters not marked `format: password` |
 | Spec compliance | 15 | Known protocol version, server name/version, sane unique tool names (including names that differ only by case/punctuation), list calls that actually work |
 
@@ -178,6 +182,11 @@ Tools exposed:
   started and no network is used.
 - **`compare_scores`** — score two tool lists (before/after a change) and
   return the delta per category plus findings added/resolved.
+- **`compare_servers`** — audit two live servers (command or endpoint each)
+  and compare them side by side, with the leader named.
+- **`leaderboard_lookup`** — look a server up in the bundled leaderboard
+  snapshot of popular servers audited live, or get the summary (median,
+  top/bottom ranks) with no name.
 
 Note that `score_server` starts the command it is given, exactly like the
 CLI — only point it at servers you trust enough to run. (For the record:
@@ -212,7 +221,8 @@ jobs:
 ```
 
 Inputs: `command` or `url`, `min-score`, `preset` / `fail-on` (gate floors), `badge-path`,
-`badge-endpoint-path`, `comment`, `baseline-path` + `max-drop`
+`badge-endpoint-path`, `badge-style`, `comment` (sticky: the same PR comment
+is updated in place on every push, not spammed), `baseline-path` + `max-drop`
 (regression diff gate), `history-path`, `sarif-path`, `junit-path`.
 Outputs: `score`, `grade`. The Markdown report (and diff, with a baseline)
 is also written to the job summary. The Action installs MCP Score from its
@@ -247,47 +257,59 @@ mcp-score badge --command "python -m my_server" --format endpoint \
 ```
 
 Either badge can also be built from a saved report without re-auditing:
-`mcp-score badge --from-report report.json`. Details:
+`mcp-score badge --from-report report.json`. Styles match shields.io:
+`--style flat|flat-square|plastic|for-the-badge`. Details:
 [`docs/badge.md`](docs/badge.md).
 
 ## Scored servers
 
-We audited 60 popular MCP servers live on 2026-12-30 (56 scored; 4 could
-not be audited and are listed with their real errors) — reproduce it
-yourself with the entries file in [`examples/`](examples/):
+We audited **128 popular MCP servers live** on 2026-12-31 with the v0.9.0
+rules (98 scored; 30 could not be audited — auth-gated remotes, platform
+servers, startup crashes — and are listed with their real errors, never
+given invented scores). Reproduce it yourself with the entries file in
+[`examples/`](examples/):
 
 | Server | Score | Grade |
 |---|---:|:---:|
+| serena | 96/100 | A |
+| browser-mcp | 92/100 | A |
 | sequential-thinking (official) | 91/100 | A |
-| antv-chart | 90/100 | A |
+| pinecone | 90/100 | A |
+| antv-chart | 89/100 | B |
+| huggingface (remote) | 89/100 | B |
 | memory (official) | 89/100 | B |
 | motherduck | 89/100 | B |
 | time (official) | 89/100 | B |
+| coingecko | 87/100 | B |
 | fetch (official) | 87/100 | B |
-| wikipedia | 87/100 | B |
-| dbhub (Bytebase) | 86/100 | B |
-| perplexity | 85/100 | B |
-| exa | 84/100 | B |
-| figma-context (Framelink) | 84/100 | B |
-| postgres (Crystal DBA) | 84/100 | B |
+| microsoft-learn (remote) | 87/100 | B |
 
-Only 2 of 56 scored servers reach the A band; the median is 72.5. The
-full table has all 56 — including Playwright (Microsoft) at 67/D,
-Firebase (Google) at 64/D, Chrome DevTools (Google) at 65/D, Firecrawl
-at 65/D with a ~14k-token tool list, Atlassian at 61/D (63 tools,
-~10k tokens), Shopify Dev at 60/D, Desktop Commander at 58/D, Azure
-(Microsoft) at 57/D with 74 tools costing ~15.5k tokens of context,
-Notion's legacy local server at 53/F, Redis (official) at 47/F,
-Playwright (ExecuteAutomation) at 47/F, the archived GitHub server at
-46/F, and MySQL at 44/F (it listed 0 tools without a reachable
-database). Brave Search (archived) needs an API key, Chroma and the
-archived Sentry server crash on startup in our audit environment, and
-Neon rejects placeholder credentials — all four are shown as failures,
-never given invented scores. Servers that need a credential just to
-start were audited with placeholder credentials and are disclosed as
-such — tools are listed, never invoked.
+Only **4 of 98** scored servers reach the A band; the median is **72**
+(mean 71.3; grades A×4 · B×25 · C×29 · D×29 · F×11). Serena's 96 covers
+its pre-activation surface (2 tools listed before a project is
+activated). The full table has all 98 — including Playwright (Microsoft)
+at 65/D, Chrome DevTools (Google) at 65/D, Firebase (Google) at 64/D,
+Firecrawl at 64/D with a ~14k-token tool list, Atlassian at 61/D
+(63 tools, ~10k tokens), Microsoft 365 at 59/D with 203 tools costing
+~81k tokens of context, Resend at 54/F (145 tools, ~42k tokens), Azure
+(Microsoft) at 55/D with 74 tools at ~15.5k tokens, Notion's legacy
+local server at 53/F, Redis (official) at 46/F, Bitwarden and Discord
+at 46/F, and MySQL at 44/F (0 tools without a reachable database).
+Servers that need a credential just to start were audited with
+placeholder credentials and are disclosed as such — tools are listed,
+never invoked. Auth-gated remotes (Stripe, Linear, Notion, Vercel,
+Canva, Asana, PayPal, Postman, Sentry, Cloudflare) returned 401/403
+unauthenticated and are shown as failures, not scored.
 
-Full table with category breakdowns, context costs, and notes:
+Score changes vs the 60-server v0.7.0 board are mostly the new v0.9.0
+rules (near-duplicate descriptions, enum quality, all-required,
+output-schema shape): antv-chart 90→89 (leaving the A band), tavily
+81→80, playwright 67→65, azure 57→55, and similar 1–2 point drops.
+XcodeBuildMCP dropped 84→72, which is an upstream change in what loads
+without Xcode, not just the new rules.
+
+Full table with category breakdowns, context costs, each server's
+biggest single win, and notes:
 [`examples/LEADERBOARD.md`](examples/LEADERBOARD.md), or the standalone
 HTML page [`examples/leaderboard.html`](examples/leaderboard.html). Want your server
 scored and listed? Open an issue with its install command.
@@ -318,6 +340,9 @@ Score a list of servers and render a ranked Markdown table:
 #    {"name": "...", "url": "..."}]
 mcp-score leaderboard --entries examples/leaderboard-entries.json \
   --output LEADERBOARD.md --html leaderboard.html   # + shareable HTML page
+# Audits run in parallel (--jobs, default 4); add --cache-dir .mcp-score-cache
+# to reuse reports for 24h (--refresh re-audits everything). The table opens
+# with median/mean/grade distribution and each server's biggest single win.
 
 # Or rank saved reports without re-auditing
 mcp-score leaderboard --reports-dir examples --output examples/LEADERBOARD.md
@@ -327,7 +352,7 @@ Servers that fail to answer are listed with their error — never dropped,
 never given an invented score. Entry `env` values are passed to the
 server process (placeholder credentials for servers that need one just to
 start), and `note` is rendered under the table so the audit conditions
-stay disclosed. Our own 60-server table is in
+stay disclosed. Our own 128-server table is in
 [`examples/LEADERBOARD.md`](examples/LEADERBOARD.md).
 
 ## Library use
