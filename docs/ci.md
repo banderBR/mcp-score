@@ -120,3 +120,24 @@ mcp-score check --command "node dist/index.js" --watch --watch-path src --fix
 
 Watch polls file mtimes (default: current directory, skipping
 `.git`/`node_modules`/venvs) and re-audits after each change; Ctrl-C stops.
+
+## Gate presets and per-category floors (v0.8.0)
+
+An overall minimum can hide a weak category. Use a preset, individual
+floors, or both (CLI overrides preset overrides `mcp-score.toml`):
+
+```bash
+mcp-score check --command "python -m my_server" --preset strict
+mcp-score check --command "python -m my_server" --fail-on security=85
+```
+
+| Preset | Overall | Category floors |
+|---|---:|---|
+| `strict` | 90 | Security ≥ 90%, Documentation/Schema ≥ 80%, Spec ≥ 90% |
+| `balanced` | 80 | Security ≥ 80% |
+| `lenient` | 60 | — |
+
+In `mcp-score.toml`: `preset = "balanced"` and
+`fail-on = ["security=85", "documentation=70"]`. In the GitHub Action:
+`preset:` and `fail-on: "security=85,documentation=70"` inputs.
+Gate failures exit with code 2 and name the failing floor.

@@ -1,16 +1,22 @@
-"""Command-line interface: check / badge / diff / history / init / serve / leaderboard."""
+"""Command-line interface: check / badge / diff / compare / history / init / serve / schema / leaderboard."""
 
 from __future__ import annotations
 
 import argparse
 import datetime
 import json
+import os
+import re
 import shlex
 import sys
 
 from . import __version__
 from .badge import badge_endpoint_json, badge_svg
-from .compare import compare_reports, load_report, render_diff_markdown, render_diff_text
+from .compare import (compare_reports, load_report, render_diff_markdown,
+                      render_diff_text, render_side_by_side,
+                      render_side_by_side_markdown)
+from .gates import PRESETS, evaluate_gates, resolve_gates
+from .report_schema import REPORT_SCHEMA
 from .history import append_history, load_history, render_history, trend_line
 from .checker import Report, check_server
 from .config import apply_ignore, load_config
@@ -109,6 +115,22 @@ def _add_target_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--timeout", type=float, default=30.0, help="seconds per request (default 30)")
     parser.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
                         help="environment variable for the stdio server (repeatable)")
+    parser.add_argument("--bearer-env", metavar="VAR",
+                        help="read a bearer token from environment variable VAR "
+                             "and send it as 'Authorization: Bearer <token>' "
+                             "(keeps secrets out of shell history)")
+
+
+def _expand_env(value: str) -> str:
+    """Expand $VAR / ${VAR} in a header value from the environment."""
+    def repl(match: re.Match) -> str:
+        var = match.group(1) or match.group(2)
+        if var not in os.environ:
+            raise MCPClientError(
+                f"environment variable {var} referenced in --header is not set")
+        return os.environ[var]
+    return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)",
+                  repl, value)
 
 
 def _fetch(args: argparse.Namespace):
@@ -117,7 +139,14 @@ def _fetch(args: argparse.Namespace):
         if ":" not in raw:
             raise MCPClientError(f"invalid --header '{raw}', expected 'Name: value'")
         name, value = raw.split(":", 1)
-        headers[name.strip()] = value.strip()
+        headers[name.strip()] = _expand_env(value.strip())
+    bearer_env = getattr(args, "bearer_env", None)
+    if bearer_env:
+        token = os.environ.get(bearer_env)
+        if not token:
+            raise MCPClientError(
+                f"environment variable {bearer_env} (--bearer-env) is not set or empty")
+        headers.setdefault("Authorization", f"Bearer {token}")
     env = {}
     for raw in getattr(args, "env", []):
         if "=" not in raw:
@@ -174,6 +203,13 @@ def main(argv: list[str] | None = None) -> int:
                        help="seconds between watch polls (default 1)")
     check.add_argument("--min-score", type=int, default=None,
                        help="exit with code 2 if the score is below this threshold (CI gate)")
+    check.add_argument("--preset", choices=sorted(PRESETS), default=None,
+                       help="gate preset: strict (90 + category floors), "
+                            "balanced (80 + security>=80%%), lenient (60)")
+    check.add_argument("--fail-on", action="append", default=[], metavar="CATEGORY=PCT",
+                       help="per-category percent floor, e.g. --fail-on security=85 "
+                            "(repeatable; categories: documentation, schema, "
+                            "security, spec)")
 
     badge = sub.add_parser("badge", help="audit a server and write an SVG badge")
     _add_target_args(badge)
@@ -221,6 +257,25 @@ def main(argv: list[str] | None = None) -> int:
     history.add_argument("path", help="history JSON file")
     history.add_argument("--json", action="store_true", help="output raw entries as JSON")
 
+    compare = sub.add_parser("compare", help="audit two servers live and print "
+                                              "a side-by-side report")
+    for side in ("a", "b"):
+        compare.add_argument(f"--command-{side}", help=f"stdio command for server {side.upper()}")
+        compare.add_argument(f"--url-{side}", help=f"Streamable HTTP endpoint for server {side.upper()}")
+        compare.add_argument(f"--header-{side}", action="append", default=[],
+                             help=f"extra HTTP header for server {side.upper()} (repeatable)")
+        compare.add_argument(f"--bearer-env-{side}", metavar="VAR",
+                             help=f"bearer token env var for server {side.upper()}")
+        compare.add_argument(f"--label-{side}", default=side.upper(),
+                             help=f"display label for server {side.upper()}")
+    compare.add_argument("--timeout", type=float, default=30.0,
+                         help="seconds per request (default 30)")
+    compare.add_argument("--json", action="store_true", help="output JSON instead of text")
+    compare.add_argument("--markdown", action="store_true",
+                         help="output Markdown table (for PR comments/docs)")
+
+    sub.add_parser("schema", help="print the JSON Schema for 'check --json' reports")
+
     board = sub.add_parser("leaderboard", help="score many servers and render a ranked Markdown table")
     board.add_argument("--entries", help="JSON file: list of {name, command|url, homepage?}")
     board.add_argument("--reports-dir", help="directory of saved 'check --json' reports instead of live audits")
@@ -234,6 +289,40 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.subcommand == "serve":
         return serve_mcp()
+
+    if args.subcommand == "schema":
+        print(json.dumps(REPORT_SCHEMA, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.subcommand == "compare":
+        reports = {}
+        for side in ("a", "b"):
+            side_args = argparse.Namespace(
+                command=getattr(args, f"command_{side}"),
+                url=getattr(args, f"url_{side}"),
+                header=getattr(args, f"header_{side}"),
+                bearer_env=getattr(args, f"bearer_env_{side}"),
+                env=[], timeout=args.timeout)
+            if not side_args.command and not side_args.url:
+                print(f"error: give --command-{side} or --url-{side} for server "
+                      f"{side.upper()}", file=sys.stderr)
+                return 1
+            try:
+                reports[side] = check_server(_fetch(side_args)).to_dict()
+            except MCPClientError as exc:
+                print(f"error: server {side.upper()}: {exc}", file=sys.stderr)
+                return 1
+        if args.json:
+            print(json.dumps({"a": reports["a"], "b": reports["b"],
+                              "delta": compare_reports(reports["a"], reports["b"])},
+                             indent=2, ensure_ascii=False))
+        elif args.markdown:
+            print(render_side_by_side_markdown(reports["a"], reports["b"],
+                                               args.label_a, args.label_b))
+        else:
+            print(render_side_by_side(reports["a"], reports["b"],
+                                      args.label_a, args.label_b))
+        return 0
 
     if args.subcommand == "init":
         result = init_repo(directory=args.dir, command=args.command,
@@ -367,7 +456,13 @@ def _audit_once(args, config) -> int:
         except (OSError, ValueError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
-    min_score = args.min_score if args.min_score is not None else config.get("min_score")
+    try:
+        min_score, fail_floors = resolve_gates(
+            preset=getattr(args, "preset", None), min_score=args.min_score,
+            fail_on_items=getattr(args, "fail_on", []), config=config)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     if getattr(args, "sarif", None):
         with open(args.sarif, "w", encoding="utf-8") as fh:
             fh.write(render_sarif(report))
@@ -398,8 +493,10 @@ def _audit_once(args, config) -> int:
             print(render_fixes(report))
     if history_result is not None and not args.json:
         print(trend_line(history_result))
-    if min_score is not None and report.score < min_score:
-        print(f"score {report.score} is below min-score {min_score}", file=sys.stderr)
+    failures = evaluate_gates(report, min_score, fail_floors)
+    if failures:
+        for failure in failures:
+            print(f"gate failed: {failure}", file=sys.stderr)
         return 2
     return 0
 

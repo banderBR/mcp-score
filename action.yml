@@ -18,6 +18,14 @@ inputs:
     description: "Fail the job if the score is below this threshold (0-100)"
     required: false
     default: "0"
+  preset:
+    description: "Gate preset: strict, balanced, or lenient (empty = none)"
+    required: false
+    default: ""
+  fail-on:
+    description: "Per-category percent floors, comma-separated, e.g. 'security=85,documentation=70'"
+    required: false
+    default: ""
   badge-path:
     description: "If set, write an SVG badge to this path"
     required: false
@@ -81,6 +89,8 @@ runs:
         INPUT_COMMAND: ${{ inputs.command }}
         INPUT_URL: ${{ inputs.url }}
         INPUT_MIN_SCORE: ${{ inputs.min-score }}
+        INPUT_PRESET: ${{ inputs.preset }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_BADGE_PATH: ${{ inputs.badge-path }}
         INPUT_BASELINE_PATH: ${{ inputs.baseline-path }}
         INPUT_MAX_DROP: ${{ inputs.max-drop }}
@@ -126,6 +136,16 @@ runs:
         if [ "$score" -lt "$INPUT_MIN_SCORE" ]; then
           echo "::error::MCP Score $score is below the required minimum $INPUT_MIN_SCORE"
           exit 1
+        fi
+        gate_args=()
+        if [ -n "$INPUT_PRESET" ]; then gate_args+=(--preset "$INPUT_PRESET"); fi
+        if [ -n "$INPUT_FAIL_ON" ]; then
+          IFS=',' read -ra floors <<< "$INPUT_FAIL_ON"
+          for floor in "${floors[@]}"; do gate_args+=(--fail-on "$floor"); done
+        fi
+        if [ "${#gate_args[@]}" -gt 0 ]; then
+          # Re-audit with gates only; exit 2 from the CLI fails the job.
+          mcp-score check "${args[@]}" "${gate_args[@]}" > /dev/null
         fi
     - name: Comment on PR
       if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' }}

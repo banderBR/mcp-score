@@ -131,3 +131,84 @@ def render_diff_markdown(diff: dict) -> str:
                 where = f" `{f['tool']}`" if f["tool"] else ""
                 lines.append(f"- **{f['severity']}**{where}: {f['message']}")
     return "\n".join(lines) + "\n"
+
+
+def render_side_by_side(a: dict, b: dict, label_a: str = "A", label_b: str = "B") -> str:
+    """Side-by-side table of two report dicts (live compare, v0.8.0)."""
+    def name(report: dict, fallback: str) -> str:
+        server = report.get("server") or {}
+        return (server.get("name") or fallback).strip()
+
+    name_a, name_b = name(a, label_a), name(b, label_b)
+    cats_a = {c["name"]: c for c in a.get("categories", [])}
+    cats_b = {c["name"]: c for c in b.get("categories", [])}
+    order = list(cats_a) + [n for n in cats_b if n not in cats_a]
+
+    def cell(cat: dict | None) -> str:
+        return f"{cat['earned']:g}/{cat['possible']:g}" if cat else "—"
+
+    def findings(report: dict, severity: str) -> int:
+        return sum(1 for f in report.get("findings", [])
+                   if f.get("severity") == severity)
+
+    lines = [
+        f"MCP Score compare — {name_a} vs {name_b}",
+        "",
+        f"{'':<20} {name_a:<24} {name_b:<24}",
+        f"{'Score':<20} {a['score']}/100 ({a.get('grade', '')})"
+        f"{'':<13} {b['score']}/100 ({b.get('grade', '')})",
+    ]
+    for cat_name in order:
+        lines.append(f"{cat_name:<20} {cell(cats_a.get(cat_name)):<24} "
+                     f"{cell(cats_b.get(cat_name)):<24}")
+    lines += [
+        f"{'Tools':<20} {(a.get('counts') or {}).get('tools', 0):<24} "
+        f"{(b.get('counts') or {}).get('tools', 0):<24}",
+        f"{'Context tokens':<20} ~{a.get('tokenEstimate', 0):<23} "
+        f"~{b.get('tokenEstimate', 0):<23}",
+        f"{'Errors':<20} {findings(a, 'error'):<24} {findings(b, 'error'):<24}",
+        f"{'Warnings':<20} {findings(a, 'warning'):<24} {findings(b, 'warning'):<24}",
+        "",
+    ]
+    if a["score"] == b["score"]:
+        lines.append(f"Tied at {a['score']}/100.")
+    else:
+        winner, loser = (name_a, name_b) if a["score"] > b["score"] else (name_b, name_a)
+        lines.append(f"{winner} leads {loser} by {abs(a['score'] - b['score'])} points.")
+    return "\n".join(lines)
+
+
+def render_side_by_side_markdown(a: dict, b: dict,
+                                 label_a: str = "A", label_b: str = "B") -> str:
+    """Markdown side-by-side (PR comments / docs)."""
+    def name(report: dict, fallback: str) -> str:
+        server = report.get("server") or {}
+        return (server.get("name") or fallback).strip()
+
+    name_a, name_b = name(a, label_a), name(b, label_b)
+    cats_a = {c["name"]: c for c in a.get("categories", [])}
+    cats_b = {c["name"]: c for c in b.get("categories", [])}
+    order = list(cats_a) + [n for n in cats_b if n not in cats_a]
+
+    def cell(cat: dict | None) -> str:
+        return f"{cat['earned']:g}/{cat['possible']:g}" if cat else "—"
+
+    lines = [
+        f"## MCP Score compare: {name_a} vs {name_b}",
+        "",
+        f"| | {name_a} | {name_b} |",
+        "|---|---:|---:|",
+        f"| **Score** | **{a['score']}/100 ({a.get('grade', '')})** | "
+        f"**{b['score']}/100 ({b.get('grade', '')})** |",
+    ]
+    for cat_name in order:
+        lines.append(f"| {cat_name} | {cell(cats_a.get(cat_name))} | "
+                     f"{cell(cats_b.get(cat_name))} |")
+    lines += [
+        f"| Tools | {(a.get('counts') or {}).get('tools', 0)} | "
+        f"{(b.get('counts') or {}).get('tools', 0)} |",
+        f"| Context tokens | ~{a.get('tokenEstimate', 0)} | "
+        f"~{b.get('tokenEstimate', 0)} |",
+        "",
+    ]
+    return "\n".join(lines)

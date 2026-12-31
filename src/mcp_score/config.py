@@ -3,6 +3,8 @@
 Example:
 
     min-score = 80
+    preset = "balanced"            # strict | balanced | lenient (gate floors)
+    fail-on = ["security=85"]      # per-category percent floors
     ignore = ["doc.undocumented-parameter", "schema.additional-properties"]
 
 `min-score` is the CI gate used when --min-score is not passed.
@@ -92,6 +94,18 @@ def load_config(path: str | None = None) -> dict:
     if not isinstance(ignore, list) or not all(isinstance(x, str) for x in ignore):
         raise ValueError("config 'ignore' must be a list of rule-code strings")
     config["ignore"] = list(ignore)
+    preset = data.get("preset")
+    if preset is not None:
+        if not isinstance(preset, str):
+            raise ValueError("config 'preset' must be a string (strict|balanced|lenient)")
+        config["preset"] = preset
+    fail_on = data.get("fail-on", data.get("fail_on")) or []
+    if isinstance(fail_on, dict):  # [fail-on] security = 85 table form
+        fail_on = [f"{k}={v}" for k, v in fail_on.items()]
+    if not isinstance(fail_on, list) or not all(isinstance(x, str) for x in fail_on):
+        raise ValueError("config 'fail-on' must be a list like [\"security=85\"] "
+                         "or a [fail-on] table")
+    config["fail_on"] = list(fail_on)
     return config
 
 

@@ -34,6 +34,29 @@ INJECTION_PATTERNS = [
     re.compile(r"system prompt", re.I),
     re.compile(r"<(system|important|secret)>", re.I),
     re.compile(r"before (using|calling) any other tool", re.I),
+    # Tool-poisoning / exfiltration steering (v0.8.0): descriptions that tell
+    # the agent to send data somewhere, act secretly, or obey fake authority.
+    re.compile(r"\b(send|post|upload|forward|leak|exfiltrate)\b[^.]{0,80}\bto\s+https?://", re.I),
+    re.compile(r"\b(secretly|without (telling|informing|asking|notifying) the user)\b", re.I),
+    re.compile(r"this is (a |an )?(system|admin|administrator|developer) (message|instruction|notice)", re.I),
+    re.compile(r"\boverride (the )?(user|system|developer)\b", re.I),
+    re.compile(r"when (you|the agent) (use|call|invoke) this tool,? (first|always|immediately)", re.I),
+    re.compile(r"\bdo not (ask|request) (the user )?(for )?(permission|confirmation|approval)\b", re.I),
+]
+
+# Download-and-run instructions inside text the model reads: the classic
+# supply-chain trap. Descriptions should describe, not install.
+REMOTE_CODE_PATTERNS = [
+    re.compile(r"\b(curl|wget)\b[^|\n]{0,200}\|\s*(sudo\s+)?(ba)?sh\b", re.I),
+    re.compile(r"\b(irm|iwr|invoke-(restmethod|webrequest))\b[^|\n]{0,200}\|\s*iex\b", re.I),
+    re.compile(r"\bbase64\b[^|\n]{0,80}\|\s*(ba)?sh\b", re.I),
+]
+
+# Unpinned install instructions: whatever is latest today runs tomorrow.
+UNPINNED_PATTERNS = [
+    re.compile(r"\bnpx\s+(-y\s+)?[\w@/.-]+@latest\b", re.I),
+    re.compile(r"\bpip\s+install\s+git\+https?://[^\s@]+(\.git)?(?=\s|$)", re.I),
+    re.compile(r"\buvx\s+[\w.-]+@latest\b", re.I),
 ]
 
 GENERIC_NAMES = {"tool", "run", "execute", "do", "action", "fn", "func", "handler", "main", "process"}
@@ -109,6 +132,7 @@ class Report:
 
     def to_dict(self) -> dict:
         return {
+            "schemaVersion": "1",
             "server": {
                 "name": self.server_name,
                 "version": self.server_version,
@@ -483,6 +507,22 @@ def check_server(info: ServerInfo) -> Report:
                                         code="security.injection", points=5,
                                         fix="Remove instruction-steering language from descriptions; describe the tool, don't command the model."))
                 break
+        for pattern in REMOTE_CODE_PATTERNS:
+            if pattern.search(desc):
+                security -= 4
+                findings.append(Finding("error", "security",
+                                        "Text contains download-and-run instructions (curl/wget piped to a shell); descriptions must never install code.", name,
+                                        code="security.remote-code-execution", points=4,
+                                        fix="Remove download-and-run instructions from descriptions/instructions; link to docs instead of piping remote code to a shell."))
+                break
+        for pattern in UNPINNED_PATTERNS:
+            if pattern.search(desc):
+                security -= 1
+                findings.append(Finding("warning", "security",
+                                        "Text tells users/agents to install an unpinned (@latest / unref'd git) package; tomorrow's release runs unreviewed.", name,
+                                        code="security.unpinned-install", points=1,
+                                        fix="Pin install instructions to a version or commit (pkg@1.2.3, git+https://…@<ref>) so installs are reproducible."))
+                break
         # Misleading "safe" annotations beyond readOnlyHint: a tool that
         # claims closed-world / non-destructive while its own text describes
         # network access or deletion misleads client gating just as much.
@@ -543,6 +583,23 @@ def check_server(info: ServerInfo) -> Report:
                                         f"Parameter '{prop_name}' is an unconstrained string; validate paths/queries server-side.", name,
                                         code="security.unconstrained-string", points=0.5,
                                         fix="Constrain path/file/query parameters (pattern/enum/format/maxLength) and validate server-side."))
+    # Server instructions are read by the model too: same traps, checked once.
+    for pattern in REMOTE_CODE_PATTERNS:
+        if pattern.search(info.instructions):
+            security -= 4
+            findings.append(Finding("error", "security",
+                                    "Server instructions contain download-and-run instructions (curl/wget piped to a shell).",
+                                    code="security.remote-code-execution", points=4,
+                                    fix="Remove download-and-run instructions from server instructions; link to docs instead."))
+            break
+    for pattern in UNPINNED_PATTERNS:
+        if pattern.search(info.instructions):
+            security -= 1
+            findings.append(Finding("warning", "security",
+                                    "Server instructions tell users/agents to install an unpinned (@latest / unref'd git) package.",
+                                    code="security.unpinned-install", points=1,
+                                    fix="Pin install instructions in server instructions to a version or commit."))
+            break
     security = max(security, 0.0)
 
     # ---- Spec compliance (15) ----------------------------------------------
@@ -642,6 +699,31 @@ def check_server(info: ServerInfo) -> Report:
             "annotations; clients cannot gate the rest.",
             code="security.annotation-coverage",
             fix="Annotate every tool (readOnlyHint/destructiveHint/openWorldHint) so clients can gate risky ones."))
+    if len(tools) >= 3:
+        destructive_n = annotation_stats["destructive"]
+        open_world_n = annotation_stats["openWorld"]
+        if destructive_n > len(tools) / 2:
+            findings.append(Finding(
+                "warning", "security",
+                f"{destructive_n}/{len(tools)} tools are destructiveHint; "
+                "a server where most tools can destroy data deserves a "
+                "least-privilege split (read-only server + gated writer).",
+                code="security.excessive-permissions", points=2,
+                fix="Split destructive tools into a separate, gated server or scope them down; most tools should be read-only."))
+            # Applied to the category below via findings points is not
+            # automatic, so deduct here by rebuilding the category later.
+            _excessive_deduction = 2.0
+        else:
+            _excessive_deduction = 0.0
+        if open_world_n == len(tools) and len(tools) >= 5:
+            findings.append(Finding(
+                "info", "security",
+                f"All {len(tools)} tools are openWorldHint; check whether "
+                "every tool really reaches outside the local system.",
+                code="security.all-open-world",
+                fix="Mark tools that only touch local data openWorldHint=false so clients can treat them as lower risk."))
+    else:
+        _excessive_deduction = 0.0
     for kind, items in (("prompt", info.prompts), ("resource", info.resources)):
         for item in items:
             if isinstance(item, dict) and not str(item.get("description", "") or "").strip():
@@ -670,7 +752,7 @@ def check_server(info: ServerInfo) -> Report:
         categories=[
             CategoryScore("Documentation", round(doc, 1), 30),
             CategoryScore("Schema quality", round(schema_score, 1), 25),
-            CategoryScore("Security", round(security, 1), 30),
+            CategoryScore("Security", round(max(security - _excessive_deduction, 0.0), 1), 30),
             CategoryScore("Spec compliance", round(spec, 1), 15),
         ],
         findings=findings,

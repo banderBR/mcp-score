@@ -16,7 +16,7 @@ import urllib.request
 from dataclasses import dataclass, field
 
 PROTOCOL_VERSION = "2025-03-26"
-CLIENT_INFO = {"name": "mcp-score", "version": "0.7.0"}
+CLIENT_INFO = {"name": "mcp-score", "version": "0.8.0"}
 
 
 class MCPClientError(Exception):

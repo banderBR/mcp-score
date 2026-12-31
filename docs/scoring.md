@@ -95,3 +95,17 @@ If a rule genuinely does not apply to your server, ignore its code in
 `mcp-score.toml` (see [ci.md](ci.md)) — the points come back, and the
 decision is documented in your repo. Still unfair? Open a
 scoring-feedback issue with the report; calibration feedback is welcome.
+
+## v0.8.0 security rules
+
+- `security.injection` also covers tool-poisoning/exfiltration steering:
+  "send … to https://…", "secretly", fake system/admin authority,
+  "override the user", "do not ask permission" (−5).
+- `security.remote-code-execution`: download-and-run instructions in a
+  description or the server instructions (`curl … | sh`, `irm … | iex`,
+  base64 piped to a shell) (−4).
+- `security.unpinned-install`: install instructions pinned to nothing
+  (`pkg@latest`, `pip install git+https://…` without a ref) (−1).
+- `security.excessive-permissions`: more than half of ≥3 tools are
+  `destructiveHint` (−2). `security.all-open-world` (info): every one of
+  ≥5 tools is `openWorldHint`.

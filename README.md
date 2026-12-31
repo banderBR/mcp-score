@@ -67,6 +67,19 @@ mcp-score check --command "python -m my_server" --junit mcp-score-junit.xml
 
 # Re-score on every save while you fix findings
 mcp-score check --command "python -m my_server" --watch --fix
+
+# Gate presets + per-category floors (a high total can't hide weak security)
+mcp-score check --command "python -m my_server" --preset strict
+mcp-score check --command "python -m my_server" --fail-on security=85 --fail-on documentation=70
+
+# Compare two servers live, side by side
+mcp-score compare --command-a "npx -y server-a" --url-b https://example.com/mcp --markdown
+
+# Remote server with auth, token kept out of shell history
+MCP_TOKEN=… mcp-score check --url https://example.com/mcp --bearer-env MCP_TOKEN
+
+# JSON Schema for the report format (schemaVersion 1)
+mcp-score schema > report.schema.json
 ```
 
 Install today from GitHub (above). Once the PyPI release lands,
@@ -106,7 +119,7 @@ leaderboard live in [`examples/`](examples/).
 |---|---:|---|
 | Documentation | 30 | Server instructions, a description on every tool, descriptions long enough to say what/when/side-effects, documented parameters, no copy-pasted or bloated descriptions |
 | Schema quality | 25 | Typed parameters, constraints (`enum`, `minimum`, `pattern`, `default`, …), `required` lists that name real parameters, array `items` schemas, tool annotations, `outputSchema` |
-| Security | 30 | Dangerous capabilities (command execution, file deletion/writing, network, credentials, DB mutation), whether they are annotated so clients can gate them, misleading annotations (`readOnlyHint`/`openWorldHint`/`destructiveHint` that contradict the tool's own text), contradictory annotations, instruction-steering language in descriptions (prompt injection), invisible/bidi characters hiding instructions, credential-shaped schema defaults, unconstrained command/SQL, URL/host (SSRF), and path parameters, credential parameters not marked `format: password` |
+| Security | 30 | Dangerous capabilities (command execution, file deletion/writing, network, credentials, DB mutation), whether they are annotated so clients can gate them, misleading annotations (`readOnlyHint`/`openWorldHint`/`destructiveHint` that contradict the tool's own text), contradictory annotations, instruction-steering language in descriptions (prompt injection, tool poisoning, exfiltration steering), download-and-run instructions (`curl … | sh`), unpinned install instructions (`@latest`), excessive destructive permissions, invisible/bidi characters hiding instructions, credential-shaped schema defaults, unconstrained command/SQL, URL/host (SSRF), and path parameters, credential parameters not marked `format: password` |
 | Spec compliance | 15 | Known protocol version, server name/version, sane unique tool names (including names that differ only by case/punctuation), list calls that actually work |
 
 It also estimates the **context cost** of your tool list in tokens — the tax
@@ -198,7 +211,7 @@ jobs:
           comment: "true"
 ```
 
-Inputs: `command` or `url`, `min-score`, `badge-path`,
+Inputs: `command` or `url`, `min-score`, `preset` / `fail-on` (gate floors), `badge-path`,
 `badge-endpoint-path`, `comment`, `baseline-path` + `max-drop`
 (regression diff gate), `history-path`, `sarif-path`, `junit-path`.
 Outputs: `score`, `grade`. The Markdown report (and diff, with a baseline)

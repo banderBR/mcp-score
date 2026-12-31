@@ -1,6 +1,40 @@
 # Changelog
 
-## 0.7.0 — Unreleased
+## 0.8.0 — Unreleased
+
+- Gate presets and per-category floors: `check --preset strict|balanced|lenient`
+  bundles an overall minimum with category floors (strict = 90 overall,
+  Security ≥ 90%, Documentation/Schema ≥ 80%, Spec ≥ 90%; balanced = 80 +
+  Security ≥ 80%; lenient = 60). `--fail-on security=85` (repeatable;
+  documentation/schema/security/spec) sets floors individually, so a high
+  overall score can no longer hide a weak Security category. Config gains
+  `preset = "…"` and `fail-on = ["security=85"]`; CLI overrides preset
+  overrides config. The GitHub Action gains `preset` / `fail-on` inputs.
+- `mcp-score compare`: audit two servers live (`--command-a/--url-a` vs
+  `--command-b/--url-b`, per-side headers/bearer env/labels) and print a
+  side-by-side report — score, categories, tools, context tokens,
+  errors/warnings, and who leads. `--markdown` for PR comments/docs,
+  `--json` for tooling.
+- Report JSON Schema: `check --json` now carries `schemaVersion: "1"`;
+  `mcp-score schema` prints the schema and `docs/report.schema.json` ships
+  it, so CI consumers can validate reports and pin to a version.
+- Remote auth without leaking secrets: `--bearer-env VAR` sends
+  `Authorization: Bearer <token>` from an environment variable, and
+  `--header` values expand `$VAR`/`${VAR}` (missing variables are a clear
+  error, never a silent empty header).
+- New security rules: tool-poisoning/exfiltration steering in descriptions
+  ("send … to https://…", "secretly", fake system/admin authority,
+  "override the user", "do not ask permission" — `security.injection`),
+  download-and-run instructions in descriptions or server instructions
+  (`curl … | sh`, `irm … | iex`, base64-to-shell —
+  `security.remote-code-execution`, −4), unpinned install instructions
+  (`@latest`, unref'd `git+https://` — `security.unpinned-install`, −1),
+  excessive destructive permissions (most tools `destructiveHint` —
+  `security.excessive-permissions`, −2), and an info finding when every
+  tool is `openWorldHint`. MCP Score still scores itself 100/100 (A).
+- 113 tests (21 new), still zero dependencies.
+
+## 0.7.0 — 2026-12-30
 
 - `mcp-score init`: scaffold `mcp-score.toml` + `.github/workflows/mcp-score.yml`
   in a server repo and print the README badge snippet. Existing files are
