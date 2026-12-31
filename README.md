@@ -218,6 +218,8 @@ Commit the SVG and reference it from your README:
 
 ```markdown
 ![MCP Score](mcp-score-badge.svg)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-banderbr-mcp-score-24936d97/badge.svg)](https://www.tensorblock.co/mcp/servers/github-banderbr-mcp-score-24936d97)
+
 ```
 
 Regenerate it in CI with the Action's `badge-path` input so it never goes
