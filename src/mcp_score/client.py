@@ -466,6 +466,7 @@ def fetch_server_info(
             on_discovery("Searching for the MCP endpoint…")
         hints = _gather_hints(url, timeout, headers)
         last_err: MCPClientError = first_err
+        errors = [str(first_err)]
         for candidate in candidate_endpoints(url, hints)[:14]:
             if on_discovery:
                 on_discovery(f"Searching for the MCP endpoint… trying "
@@ -474,6 +475,7 @@ def fetch_server_info(
                 info = attempt(candidate, min(timeout, 8.0))
             except MCPClientError as exc:
                 last_err = exc
+                errors.append(str(exc))
                 if ("HTTP 401" in str(exc) or "HTTP 403" in str(exc)) \
                         and is_endpoint_like(candidate):
                     raise MCPClientError(
@@ -485,7 +487,15 @@ def fetch_server_info(
                 on_discovery(f"Found it: {candidate}")
             return info
         tried_list = "\n".join(f"  - {u}" for u in tried)
+        answered = any("HTTP " in e or "no JSON-RPC" in e for e in errors)
+        if answered:
+            headline = (f"This site doesn't seem to have an MCP server: "
+                        f"could not find an MCP endpoint from {url}. "
+                        f"Most normal websites don't have one.")
+        else:
+            headline = (f"Could not reach {url} (offline, wrong URL, or "
+                        f"blocked) — could not find an MCP endpoint.")
         raise MCPClientError(
-            f"could not find an MCP endpoint from {url}. Tried:\n{tried_list}\n"
+            f"{headline} Tried:\n{tried_list}\n"
             f"Paste either the site link or the direct MCP endpoint "
             f"(it often ends in /mcp). Last error: {last_err}") from last_err

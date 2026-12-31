@@ -145,6 +145,7 @@ class DiscoveryTests(unittest.TestCase):
             fetch_server_info(url=base + "/", timeout=5)
         msg = str(ctx.exception)
         self.assertIn("could not find an MCP endpoint", msg)
+        self.assertIn("doesn't seem to have an MCP server", msg)
         self.assertIn(base + "/mcp", msg)
         self.assertIn("site link or the direct MCP endpoint", msg)
 
